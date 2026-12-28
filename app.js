@@ -60,12 +60,13 @@ function refreshPickerLibrary(){
  const list=pickerFiltered();$('#picker-result-count').textContent=list.length+' slide'+(list.length===1?'':'s');$('#picker-cards').innerHTML=list.map(pickerCard).join('')||'<p>No slides match. Try a different search or topic.</p>';
 }
 function refreshPicker(){
+ const toggle=$('.picker-preview-toggle');if(toggle){let added=pickerIndex(toggle.dataset.id)>=0;toggle.textContent=added?'✓ Added — remove slide':'+ Add slide';toggle.setAttribute('aria-pressed',String(added));}
  if(!$('#picker-deck'))return;
  document.querySelectorAll('[data-picker-count]').forEach(x=>x.textContent=pickerCount());
  document.querySelectorAll('[data-picker-id]').forEach(card=>{const i=pickerIndex(card.dataset.pickerId);card.classList.toggle('picked',i>=0);card.querySelector('.picker-toggle').setAttribute('aria-pressed',String(i>=0));card.querySelector('.picker-status').textContent=i>=0?'✓ Added · #'+(i+1):'+ Add slide';});
  $('#picker-list').innerHTML=pickerList();$('#picker-total').textContent=state.selected.length?state.selected.length+(state.cover?1:0)+' total slides'+(state.cover?' (includes title slide)':''):'';
  document.querySelectorAll('.picker-download,.picker-deck-preview,#picker-deck [data-action="clear-deck"]').forEach(b=>b.disabled=!state.selected.length);
- const toggle=$('.picker-preview-toggle');if(toggle){let added=pickerIndex(toggle.dataset.id)>=0;toggle.textContent=added?'✓ Added — remove slide':'+ Add slide';toggle.setAttribute('aria-pressed',String(added));}
+
 }
 function togglePicker(id){
  const i=pickerIndex(id);if(i>=0)state.selected.splice(i,1);else {const s=D.slides.find(s=>String(s.id)===String(id));if(!s)return;state.selected.push(copy(s));}
@@ -80,9 +81,26 @@ function pickerShowPreview(mode,id){
 }
 function pickerRenderPreview(){
  const {mode,ids,index}=pickerPreview,s=pickerSlide(ids[index]);if(!s)return;
- const added=pickerIndex(s.id)>=0;
- $('#picker-preview-body').innerHTML=`<p class="picker-preview-position" tabindex="-1">${index+1} of ${ids.length} · ${esc(s.title)}</p><div class="picker-large-preview">${slidePreview(s,true)}</div><div class="picker-preview-buttons">${btn('Previous','picker-preview-step','secondary',`data-dir="-1" ${index===0?'disabled':''}`)}${mode==='library'?btn(added?'✓ Added — remove slide':'+ Add slide','picker-toggle','orange picker-preview-toggle',`data-id="${esc(s.id)}" aria-pressed="${added}"`):btn('Download PowerPoint','export-ppt','orange')}${btn('Next','picker-preview-step','secondary',`data-dir="1" ${index===ids.length-1?'disabled':''}`)}</div>${SD.dataFields(s).length?`<div class="picker-data-shortcut">${btn(added?'Edit figures':'Add & edit figures','picker-edit-data','secondary',`data-id="${esc(s.id)}"`)}<span>Customize example figures and update the graphic.</span></div>`:''}<details class="picker-facilitation"><summary>Facilitator notes &amp; sources</summary><div class="picker-facilitation-body"><h3>Facilitation guide</h3><ol>${SD.facilitatorFor(s).map(note=>`<li>${esc(note)}</li>`).join('')}</ol>${s.activity?`<p><strong>Original prompt:</strong> ${esc(s.activity)}</p>`:''}${s.refs?.length?`<h3>Source materials</h3><ul>${s.refs.map(id=>source(id)).filter(Boolean).map(src=>`<li>${sourceAnchor(src)}</li>`).join('')}</ul>`:''}<p class="micro">These notes are included in your PowerPoint.</p></div></details>`;
- $('.picker-preview-position')?.focus({preventScroll:true});
+ const added=pickerIndex(s.id)>=0,oldFocus=document.activeElement?.dataset?.action==='picker-preview-step'?document.activeElement.dataset.dir:null;
+ const q=s.studioKind==='quiz'?SD.quizOrder(s):null;
+ const quiz=q?.answer?`<div class="quiz-panel"><div class="quiz-mobile-choices" aria-label="Choose an answer">${q.choices.map((choice,i)=>btn(String.fromCharCode(65+i)+'. '+choice,'quiz-answer','secondary quiz-mobile-choice',`data-choice="${String.fromCharCode(65+i)}" aria-pressed="false"`)).join('')}</div><div class="quiz-feedback-row"><p class="quiz-feedback" role="status" aria-live="polite">Select an answer on the slide to check your understanding.</p>${btn('Try again','quiz-reset','secondary','hidden')}</div></div>`:'';
+ $('#picker-preview-body').innerHTML=`<div class="preview-meta"><span role="status" aria-live="polite">Slide ${index+1} of ${ids.length}</span><span>${esc(s.group)}</span></div><div class="picker-preview-buttons preview-toolbar">${btn('← Previous','picker-preview-step','secondary',`data-dir="-1" ${index===0?'disabled':''}`)}${mode==='library'?btn(added?'✓ Added — remove slide':'+ Add slide','picker-toggle','orange picker-preview-toggle',`data-id="${esc(s.id)}" aria-pressed="${added}"`):btn('Download PowerPoint','export-ppt','orange')}${btn('Next →','picker-preview-step','secondary',`data-dir="1" ${index===ids.length-1?'disabled':''}`)}</div><div class="picker-large-preview">${slidePreview(s,true)}</div>${quiz}${SD.dataFields(s).length?`<div class="picker-data-shortcut">${btn(added?'Edit figures':'Add & edit figures','picker-edit-data','secondary',`data-id="${esc(s.id)}"`)}<span>Customize the figures and update the graphic.</span></div>`:''}<details class="picker-facilitation"><summary>Facilitator notes &amp; sources</summary><div class="picker-facilitation-body"><h3>Facilitation guide</h3><ol>${SD.facilitatorFor(s).map(note=>`<li>${esc(note)}</li>`).join('')}</ol>${s.activity?`<p><strong>Original prompt:</strong> ${esc(s.activity)}</p>`:''}${s.refs?.length?`<h3>Source materials</h3><ul>${s.refs.map(id=>source(id)).filter(Boolean).map(src=>`<li>${sourceAnchor(src)}</li>`).join('')}</ul>`:''}<p class="micro">These notes are included in your PowerPoint.</p></div></details>`;
+ if(oldFocus){const target=$(`[data-action="picker-preview-step"][data-dir="${oldFocus}"]:not(:disabled)`)||$('[data-action="picker-preview-step"]:not(:disabled)');target?.focus({preventScroll:true})}
+}
+function chooseQuizAnswer(letter){
+ const s=pickerSlide(pickerPreview.ids[pickerPreview.index]),q=s?.studioKind==='quiz'?SD.quizOrder(s):null,root=$('#picker-preview-body');
+ if(!q?.answer||!root||!['A','B','C'].includes(letter))return;
+ root.querySelectorAll('[data-action="quiz-answer"]').forEach(b=>{const chosen=b.dataset.choice===letter;b.classList.toggle('chosen',chosen);b.setAttribute('aria-pressed',String(chosen))});
+ const f=root.querySelector('.quiz-feedback'),correct=letter===q.answer;
+ f.classList.toggle('answered',true);f.innerHTML=`<strong>${correct?'Correct.':'Best response: '+q.answer+'. '+esc(q.choices[q.answer.charCodeAt(0)-65])}</strong> ${esc(q.explanation||'Discuss the reasoning together.')}`;
+ root.querySelector('[data-action="quiz-reset"]').hidden=false;
+}
+function resetQuiz(){
+ const root=$('#picker-preview-body');if(!root)return;
+ root.querySelectorAll('[data-action="quiz-answer"]').forEach(b=>{b.classList.remove('chosen');b.setAttribute('aria-pressed','false')});
+ const f=root.querySelector('.quiz-feedback');if(f){f.classList.remove('answered');f.textContent='Select an answer on the slide to check your understanding.'}
+ root.querySelector('[data-action="quiz-reset"]').hidden=true;
+ const first=[...root.querySelectorAll('[data-action="quiz-answer"]')].find(b=>b.getClientRects().length);first?.focus({preventScroll:true});
 }
 const presets=D.presets;
 const resourceTemplates=[
@@ -118,7 +136,9 @@ document.addEventListener('click',async ev=>{let b=ev.target.closest('[data-acti
  case 'picker-preview':pickerShowPreview('library',id);break
  case 'picker-edit-data':{if(pickerIndex(id)<0)togglePicker(id);focusEditId=id;closeModal();location.hash='#slides';break};
  case 'picker-review-preview':pickerShowPreview('deck');break;
- case 'picker-preview-step':pickerPreview.index+=+b.dataset.dir;pickerRenderPreview();break;
+ case 'picker-preview-step':pickerPreview.index=Math.max(0,Math.min(pickerPreview.ids.length-1,pickerPreview.index+ +b.dataset.dir));pickerRenderPreview();break;
+ case 'quiz-answer':chooseQuizAnswer(b.dataset.choice);break;
+ case 'quiz-reset':resetQuiz();break;
  case 'picker-move':{const j=i+ +b.dataset.dir;if(j>=0&&j<state.selected.length){[state.selected[i],state.selected[j]]=[state.selected[j],state.selected[i]];save();refreshPicker()}break}
  case 'picker-remove':state.selected.splice(i,1);save();refreshPicker();break;
  case 'clear-deck':if(confirm('Clear all selected slides?')){state.selected=[];save();refreshPicker()}break;

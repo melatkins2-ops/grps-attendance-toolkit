@@ -8,7 +8,14 @@ function kind(s){if(s.visualKind&&original().some(x=>x.id===s.visualKind))return
 const percent=(key,label,value,optional=false)=>({key,label,value,type:'number',min:0,max:100,step:.1,optional});
 const integer=(key,label,value,min=0,max=365)=>({key,label,value,type:'number',min,max,step:1});
 const words=(key,label,value,max=50)=>({key,label,value,type:'text',max});
+const supportRows=v=>[['Transportation',v.transportNeed,v.transportConnected],['Food',v.foodNeed,v.foodConnected],['Housing',v.housingNeed,v.housingConnected],['Health access',v.healthNeed,v.healthConnected]];
 const schemas={
+ 'definition':[integer('enrolled','Illustrative enrolled days',180,1,365),integer('absent','Days absent',18,0,365)],
+ 'partner-access-map':[
+   integer('transportNeed','Transportation requests',24,0,10000),integer('transportConnected','Transportation: confirmed connections',14,0,10000),
+   integer('foodNeed','Food requests',18,0,10000),integer('foodConnected','Food: confirmed connections',15,0,10000),
+   integer('housingNeed','Housing requests',15,0,10000),integer('housingConnected','Housing: confirmed connections',8,0,10000),
+   integer('healthNeed','Health access requests',12,0,10000),integer('healthConnected','Health access: confirmed connections',9,0,10000)],
  'category-movement':[percent('startS','First review: satisfactory (%)',70),percent('startR','First review: at risk (%)',15),percent('startM','First review: moderate chronic (%)',10),percent('startV','First review: severe chronic (%)',5),percent('endS','Later review: satisfactory (%)',55),percent('endR','Later review: at risk (%)',20),percent('endM','Later review: moderate chronic (%)',15),percent('endV','Later review: severe chronic (%)',10)],
  'discipline-attendance':[percent('groupA','Chronic absence: no prior suspension (%)',20),percent('groupB','Chronic absence: one or more prior suspensions (%)',45)],
  'academics-attendance':[percent('groupA','Chronic absence: meets benchmark (%)',18),percent('groupB','Chronic absence: below benchmark (%)',40)],
@@ -24,6 +31,7 @@ function dataValues(s){return {...dataDefaults(s),...(s.dataValues||{})}}
 function customData(s){return dataFields(s).some(f=>dataValues(s)[f.key]!==f.value)}
 const dec=(n)=>Number(n.toFixed(1)).toString();
 const pct=n=>dec(n)+'%';
+const definitionPct=n=>Number(n.toFixed(2))+'%';
 const axisMax=(vals,base=60)=>Math.min(100,Math.max(base,Math.ceil(Math.max(...vals)/10)*10));
 function validateData(s,raw){
  const v={};for(const f of dataFields(s)){
@@ -35,7 +43,8 @@ function validateData(s,raw){
  if(id==='category-movement'&&(Math.abs([v.startS,v.startR,v.startM,v.startV].reduce((a,b)=>a+b,0)-100)>0.001||Math.abs([v.endS,v.endR,v.endM,v.endV].reduce((a,b)=>a+b,0)-100)>0.001))throw Error('The four categories must add up to 100% for each review.');
  if(id==='data'&&((v.last==null)!==(v.current==null)))throw Error('Enter both same-point comparison rates, or leave both blank.');
  if(id==='data'&&v.scholarMin>v.scholarMax)throw Error('The minimum number of scholars cannot exceed the maximum.');
- if(id==='scenario'&&v.absent>v.enrolled)throw Error('Absent days cannot exceed enrolled days.');
+ if((id==='scenario'||id==='definition')&&v.absent>v.enrolled)throw Error('Absent days cannot exceed enrolled days.');
+ if(id==='partner-access-map'&&supportRows(v).some(r=>r[2]>r[1]))throw Error('Confirmed connections cannot exceed requests in any category.');
  if(id==='example'&&(v.baseAbsent>v.baseEnrolled||v.nextAbsent>v.nextEnrolled||v.completed>v.planned))throw Error('Absences and completed check-ins cannot exceed their respective totals.');
  return v;
 }
@@ -45,7 +54,10 @@ function withData(s,raw){
  return o;
 }
 function notesFor(s){
- const v=dataValues(s),id=kind(s);if(!customData(s))return id==='tiers'?(original().find(x=>x.id==='tiers')?.bullets||s.bullets):s.bullets||[];
+ const v=dataValues(s),id=kind(s);
+ if(id==='definition')return [...(s.bullets||[]),(customData(s)?'Team-entered illustration: ':'Fictional illustration: ')+v.absent+' of '+v.enrolled+' enrolled school days absent = '+definitionPct(v.absent/v.enrolled*100)+'. '+(v.absent/v.enrolled>=.1?'Meets':'Does not meet')+' the chronic absence threshold. Use actual enrolled days and count all absence reasons. The campaign goal is annual.'];
+ if(id==='partner-access-map')return [...(s.bullets||[]),(customData(s)?'Team-entered aggregate request counts; verify dates and definitions: ':'Fictional request counts: ')+supportRows(v).map(r=>r[0]+' '+r[1]+' requests, '+r[2]+' confirmed connections, '+(r[1]-r[2])+' not yet confirmed').join('; ')+'. Count requests, not unique families. Verify unmet needs with families before acting. Map only approved aggregated data.'];
+ if(!customData(s))return id==='tiers'?(original().find(x=>x.id==='tiers')?.bullets||s.bullets):s.bullets||[];
  const summary=dataFields(s).filter(f=>v[f.key]!=null).map(f=>f.label+': '+v[f.key]).join('; ');
  const context=id==='category-movement'?'Compare consistent cohorts and dates. Category shares sum to 100%. Chronic absence includes both moderate and severe categories. Aggregate movement does not establish individual scholar movement.':id==='discipline-attendance'||id==='academics-attendance'?'Compare verified aggregate rates, check definitions and denominators, and triangulate with other evidence. Association is not causation.':id==='tiers'?'Use actual enrolled days and the established 5%, 10%, and 20% thresholds. This is a whole-day illustration.':id==='data'?'Compare rates at the same point in time, explore patterns by grade band, and use secure scholar-level data to investigate barriers.':id==='recognition'?'Recognize good and improving attendance without pressuring ill scholars to attend.':id==='example'?'Review delivery and both recent and cumulative absence rates.':id==='scenario'?'Illustrative case: consider transportation and connection barriers.':id==='equity'?'Investigate system barriers. Groups may overlap; protect subgroup privacy.':'Use the team-entered values for discussion. Confirm the source and reporting period.';
  return ['Team-entered figures (not verified district statistics): '+summary,context];
@@ -297,12 +309,19 @@ function design(s){
  if(s.studioKind){
  const main=bullets[0]||'',rest=bullets.slice(1),mark=s.studioLabel||'STRIVE FOR 5',c=canonical(s);
  if(s.studioKind==='quiz'){
-   // Identical question and choices, with rotated answer positions and no visual answer clue.
-   const choices=quizOrder(s).choices;
-   t(.73,1.78,11.86,1.23,main,35,true,C.navy);
-   line(.73,3.18,11.86,.040,C.orange);
-   const step=choices.length>3?.69:.88;
-   choices.forEach((b,i)=>{const y=3.45+i*step;circle(.80,y+.05,.50,C.blue);label(.80,y+.05,.50,.50,String.fromCharCode(65+i),19,C.white);t(1.53,y,11.01,step-.14,b,26,false,C.deep,'l','ctr');if(i<choices.length-1)line(1.53,y+step-.04,10.99,.021,C.line)});
+   const choices=quizOrder(s).choices,x=6.20,w=6.35,top=2.08,step=1.18;
+   // Clear left/right split for the facilitated question and three equitable response choices.
+   ink(.68,1.70,5.12,4.45);sh(.68,1.70,5.12,.105,C.orange);
+   overline(.99,1.95,4.54,'KNOWLEDGE CHECK',C.white);
+   t(.99,2.56,4.51,2.70,main,31,true,C.white,'l','ctr','Discussion question');
+   t(.99,5.52,4.49,.45,'Choose the best response.',20,true,'D6EAF6','l','ctr');
+   overline(x,1.72,w,'POSSIBLE RESPONSES');
+   choices.forEach((b,i)=>{const y=top+i*step;
+     sh(x,y,w,1.03,i%2===0?C.pale:'F1F4F5','rect',null,'Response background');
+     circle(x+.16,y+.23,.57,C.blue);label(x+.16,y+.23,.57,.57,String.fromCharCode(65+i),21,C.white);
+     t(x+.91,y+.13,w-1.08,.77,b,25,false,C.deep,'l','ctr','Response '+String.fromCharCode(65+i));
+   });
+   t(x,5.78,w,.37,'Discuss your reasoning before checking the answer.',17,true,C.navy,'l','ctr');
  }else if(s.studioKind==='case'){
    const key=c?.id?.replace('pb-case-',''),questions=caseDiscussion[key]||rest;
    sh(.67,1.76,5.64,4.15,C.navy);sh(.67,1.76,5.64,.10,C.orange);
@@ -326,22 +345,56 @@ function design(s){
    const step=2.65/Math.max(1,rest.length);
    rest.forEach((b,i)=>{let y=3.35+i*step;sh(.73,y+.09,.09,Math.max(.12,step-.16),i===0?C.orange:C.blue);t(.99,y+.03,11.55,step-.09,b,23,false,C.deep)});
  }
- return {title,header:titleLayout(title),category:s.group||'',kind:id,els};
+ return {title,header:titleLayout(s.studioKind==='quiz'?title.replace(/\s*[–—-]\s*knowledge check$/i,''):title),category:s.group||'',kind:id,els};
  }
  switch(id){
 
 
 
  case 'attendance-milestones':{
-   overline(.72,1.74,11.9,'LEARNING BUILDS ACROSS THE GRADES');
-   flow([['Pre-K / K','Language, routines and early literacy'],['Elementary','Foundational reading and math skills'],['Middle school','Course participation and connection'],['High school','Credits, graduation and next steps']],2.15);
-   foot('Consistent participation protects learning opportunities at every stage.');break}
+   // Connected stages of a qualitative learning pathway, not a quantitative staircase.
+   const stages=[
+     ['Pre-K / K','Language & routines','Early literacy and learning habits'],
+     ['Elementary','Foundational skills','Reading, math and guided practice'],
+     ['Middle school','Participation','Coursework, belonging and connection'],
+     ['High school','On-track progress','Credits, graduation and next steps']
+   ];
+   overline(.76,1.72,11.79,'WHAT CONSISTENT ATTENDANCE HELPS SCHOLARS BUILD');
+   const xs=[.72,3.76,6.80,9.84],w=2.78;
+   stages.forEach((r,i)=>{let x=xs[i];
+     sh(x,2.28,w,.62,i===3?C.orange:C.navy);label(x+.09,2.31,w-.18,.55,r[0],22,i===3?C.deep:C.white);
+     if(i<3)arrow(x+w+.015,2.47,.225,.24,C.sky);
+     t(x+.06,3.12,w-.12,1.02,r[1],29,true,i===3?C.rust:C.navy,'l');
+     t(x+.06,4.19,w-.12,1.06,r[2],22,false,C.deep);
+     if(i<3)line(x+w+.14,3.15,.022,2.05,C.line);
+   });
+   sh(.73,5.48,11.88,.44,C.pale);
+   label(.82,5.51,11.70,.39,'Each stage builds the foundation for the next.',21,C.navy);
+   foot('PD discussion: Which learning opportunities are most at risk when scholars miss school in your grade span?');break}
+
  case 'attendance-measures':{
-   const rows=[['Average daily attendance','Share of enrolled student-days attended','Schoolwide participation'],['Truancy','Applicable unexcused-absence criteria','Unexcused absence patterns'],['Chronic absence','10% or more of enrolled days missed, any reason','Scholars losing substantial learning time']];
-   const xs=[.72,4.30,9.04],ws=[3.35,4.48,3.58];
-   ['MEASURE','WHAT IT COUNTS','WHAT IT HELPS US SEE'].forEach((r,i)=>overline(xs[i],1.77,ws[i],r));
-   rows.forEach((r,i)=>{let y=2.28+i*1.08;sh(.65,y,12.0,.98,i===2?C.warm:i%2?C.gray:C.pale);t(xs[0]+.10,y+.08,ws[0]-.18,.82,r[0],25,true,i===2?C.rust:C.navy,'l','ctr');t(xs[1]+.09,y+.08,ws[1]-.18,.82,r[1],22,false,C.deep,'l','ctr');t(xs[2]+.09,y+.08,ws[2]-.18,.82,r[2],20,true,C.navy,'l','ctr')});
-   foot('Use all three measures appropriately. A high average can conceal chronic absence.');break}
+   // Definitions are paired with a mathematically consistent, fictional school comparison.
+   const xs=[.73,4.80,8.87],w=3.73;
+   [['AVERAGE DAILY ATTENDANCE','Share of enrolled student-days attended'],['TRUANCY','Applicable unexcused-absence criteria'],['CHRONIC ABSENCE','Share of scholars missing 10%+ of enrolled days, any reason']].forEach((r,i)=>{
+     let x=xs[i];sh(x,1.72,w,.07,i===2?C.orange:C.blue);
+     t(x,1.87,w,.45,r[0],17,true,i===2?C.rust:C.blue);
+     t(x,2.37,w,.81,r[1],21,true,C.deep);
+   });
+   line(.73,3.30,11.88,.025,C.line);
+   overline(.73,3.43,11.80,'FICTIONAL EXAMPLE: 10 SCHOLARS, 20 ENROLLED DAYS EACH');
+   // Each group has exactly 10 of 200 possible student-days absent (95% ADA).
+   // Group A: one absence per scholar. Group B: two each for five scholars.
+   [['A','0%',0,'1 day missed by each scholar'],['B','50%',5,'2 days missed by five scholars']].forEach((r,i)=>{
+     let y=3.96+i*.86;t(.73,y,1.30,.63,'School '+r[0],21,true,C.navy,'l','ctr');
+     t(2.15,y,2.18,.61,'95% ADA',24,true,C.blue,'l','ctr');
+     for(let j=0;j<10;j++)sh(4.64+j*.36,y+.13,.29,.36,j<r[2]?C.orange:C.pale,'rect',null,'Scholar');
+     t(8.40,y,1.34,.63,r[1],30,true,r[2]?C.rust:C.navy,'l','ctr');
+     t(9.83,y,2.80,.63,r[3],17,false,C.deep,'l','ctr');
+   });
+   t(4.64,5.64,3.54,.28,'Orange = chronically absent scholar',15,true,C.rust);
+   t(8.40,5.64,4.20,.27,'Chronic absence rate',15,true,C.muted);
+   foot('Same average attendance, different chronic absence rates. Truancy cannot be determined from these totals.');break}
+
  case 'practice-pathway':{
    overline(.72,1.72,11.9,'THEORY OF CHANGE');
    const steps=[['Mindset','Supportive problem-solving'],['Actionable data','Identify who needs support'],['Capacity','Skills and protected time'],['Strategies','Match support to barriers'],['Outcomes','Review delivery and results']];
@@ -362,16 +415,32 @@ function design(s){
    sh(.69,5.48,11.94,.37,C.pale);label(.86,5.48,11.6,.37,'Shared review: reach, barriers removed, attendance outcomes',19,C.navy);
    foot('Coordinate complementary work through a regular communication and decision rhythm.');break}
  case 'partner-access-map':{
-   // Editable schematic, not a real geographic map or claim about any neighborhood.
-   overline(.71,1.72,6.48,'ILLUSTRATIVE ACCESS MAP');
-   sh(.70,2.17,6.05,3.57,C.pale);line(2.71,2.17,.035,3.57,C.white);line(4.74,2.17,.035,3.57,C.white);line(.70,3.95,6.05,.035,C.white);
-   sh(4.77,2.19,1.96,1.74,C.warm);
-   [['A',1.02,2.32],['B',3.04,2.32],['C',5.04,2.32],['D',1.02,4.12],['E',3.04,4.12],['F',5.04,4.12]].forEach(([a,x,y])=>t(x,y,.43,.34,a,15,true,C.navy));
-   [[1.64,3.15],[3.58,3.15],[1.64,4.94],[3.58,4.94],[5.60,4.94]].forEach(([x,y])=>circle(x-.22,y-.22,.44,C.blue));
-   sh(5.28,2.72,.76,.76,null,'ellipse',C.rust);label(5.28,2.72,.76,.76,'?',34,C.rust);
-   overline(7.07,1.72,5.55,'USE AGGREGATE DATA');
-   [[C.blue,'Available support','Inventory partner resources.'],[C.rust,'Potential gap','Confirm unmet access needs with families.'],[C.navy,'Joint response','Close a gap and monitor access.']].forEach((r,i)=>{let y=2.23+i*1.20;sh(7.10,y+.06,.10,.96,r[0]);t(7.37,y,5.19,.49,r[1],26,true,C.navy);t(7.37,y+.55,5.19,.59,r[2],20,false,C.deep)});
-   foot('Schematic only. Never display scholar or family addresses in shared PD.');break}
+   // Editable aggregate request comparison, intentionally fictional rather than actual KSSN counts.
+   const rows=supportRows(v),total=rows.reduce((a,r)=>a+r[1],0),connection=rows.reduce((a,r)=>a+r[2],0),outstanding=total-connection;
+   const max=Math.max(1,...rows.map(r=>r[1]));
+   overline(.72,1.72,8.15,changed?'TEAM-ENTERED AGGREGATE REQUESTS':'FICTIONAL EXAMPLE: SUPPORT REQUESTS');
+   sh(.73,2.20,.22,.20,C.blue);t(1.02,2.13,3.25,.34,'Confirmed connections',17,true,C.navy,'l','ctr');
+   sh(4.30,2.20,.22,.20,C.orange);t(4.60,2.13,3.55,.26,'Not yet confirmed',17,true,C.rust,'l','ctr');
+   rows.forEach((r,i)=>{
+     const y=2.67+i*.73,bx=3.13,bw=3.68,have=r[2],gap=r[1]-have;
+     t(.73,y,2.28,.53,r[0],21,true,C.deep,'l','ctr');
+     if(have)sh(bx,y+.08,bw*have/max,.36,C.blue,'rect',null,'Confirmed connections');
+     if(gap)sh(bx+bw*have/max,y+.08,bw*gap/max,.36,C.orange,'rect',null,'Not yet confirmed');
+     if(!r[1])line(bx,y+.24,bw,.018,C.line);
+     t(6.95,y,1.30,.52,have+'/'+r[1],18,true,C.navy,'r','ctr');
+     t(8.37,y,.62,.52,String(gap),19,true,C.rust,'r','ctr');
+   });
+   t(6.82,2.41,1.44,.25,'Confirmed / total',14,true,C.navy,'r','ctr');
+   t(8.37,2.41,.62,.25,'Open',14,true,C.rust,'r','ctr');
+   t(.73,5.69,8.26,.24,'Counts are requests, not unique families. Verify unmet needs before acting.',15,false,C.muted);
+   ink(9.33,1.73,3.30,4.17);sh(9.33,1.73,3.30,.10,C.orange);
+   overline(9.58,2.02,2.78,'OPEN REQUESTS',C.white);
+   big(9.57,2.53,2.84,1.10,String(outstanding),61,C.white);
+   t(9.58,3.66,2.78,.62,'of '+total+' requests',22,true,C.white,'l','ctr');
+   line(9.58,4.44,2.77,.034,'86B7D5');
+   t(9.58,4.62,2.78,.99,'Inventory partners, confirm access and close gaps.',19,true,C.white);
+   foot('Compare approved aggregate areas; never display individual addresses. Coordinate a response and monitor access.');break}
+
  case 'condition-safety':{
    conditionRows([['Food, housing or health needs','Connect basic-needs and health supports.'],['Unsafe travel or fear of harm','Provide trusted reporting and timely safety response.'],['Illness and missed school','Share current health guidance and help with re-entry.']],'Check access, family feedback and attendance patterns.');break}
  case 'condition-belonging':{
@@ -454,14 +523,27 @@ function design(s){
  case 'district-goal':{
  chart(.68,1.83,7.70,3.94,['Baseline','Goal'],[40,36],[C.blue,C.orange],60,'column',{labelSize:22,catSize:18});sh(8.67,1.83,3.92,3.94,C.navy);overline(8.97,2.12,3.31,'ILLUSTRATIVE EXAMPLE',C.white);big(8.97,2.66,3.29,1.35,'10%',63,C.white);t(8.97,4.16,3.29,1.15,'relative reduction (4 percentage points)',23,true,C.white);foot('Fictional example. Set a goal with verified local data.');break}
  case 'definition':{
-   ink(6.13,1.85,6.45,3.43);overline(6.48,2.11,5.70,'STRIVE FOR LESS THAN 5',C.white);big(6.48,2.68,5.70,1.55,'< 5',78,C.white);t(6.48,4.26,5.70,.60,'days absent each year',30,true,C.white);
-   overline(.70,1.91,5.08,'CHRONIC ABSENCE');
-   big(.70,2.27,5.23,1.42,'10%+',80,C.blue);
-   t(.70,3.76,5.18,.70,'of enrolled days absent',30,true,C.navy);
-   t(.70,4.56,5.15,.87,'Any reason for absence counts.',23,false,C.deep);
-   t(6.12,5.32,6.45,.47,'Campaign goal: fewer than 5 days absent',21,true,C.rust,'ctr');
-   foot('Use verified enrolled days. Chronic absence and truancy are different measures.');
-   break}
+   const a=v.absent,n=v.enrolled,rate=a/n*100,isChronic=rate>=10;
+   // A campaign goal and a statistical threshold are different measures, presented without redundancy.
+   sh(.72,1.72,5.79,.065,C.orange);sh(6.84,1.72,5.78,.065,C.blue);
+   overline(.72,1.89,5.77,'STRIVE FOR LESS THAN 5',C.rust);
+   big(.72,2.35,5.77,1.19,'< 5 days',55,C.navy);
+   t(.72,3.60,5.77,.70,'Campaign goal for the school year',24,true,C.deep);
+   overline(6.84,1.89,5.76,'CHRONIC ABSENCE',C.blue);
+   big(6.84,2.35,5.77,1.19,'10% or more',52,C.blue);
+   t(6.84,3.60,5.77,.70,'of enrolled school days missed, any reason',23,true,C.deep);
+   line(6.64,1.87,.025,2.37,C.line);
+   sh(.72,4.45,11.90,1.45,C.pale);
+   overline(.96,4.55,7.50,changed?'TEAM-ENTERED ILLUSTRATION':'ILLUSTRATIVE EXAMPLE');
+   const bx=.96,by=5.00,bw=6.64;
+   sh(bx,by,bw,.31,C.blue);
+   if(a>0)sh(bx+bw*(n-a)/n,by,bw*a/n,.31,C.orange,'rect',null,'Days absent');
+   t(bx,5.36,6.64,.34,(n-a)+' attended  ·  '+a+' absent  ·  '+n+' enrolled',18,true,C.navy,'l','ctr');
+   line(7.88,4.73,.025,.92,C.sky);
+   t(8.14,4.59,4.21,.66,definitionPct(rate),36,true,isChronic?C.rust:C.blue,'l','ctr');
+   t(8.14,5.28,4.21,.48,isChronic?'Meets chronic absence threshold':'Below chronic absence threshold',19,true,C.deep,'l','ctr');
+   foot('All absence reasons count. Calculate using verified enrolled days; the campaign goal is annual.');break}
+
  case 'tiers':{
    const a=Math.ceil(v.enrolled*.05),b=Math.ceil(v.enrolled*.10),c=Math.ceil(v.enrolled*.20);
    const range=(start,end)=>start>=end?'—':start===end-1?String(start):start+'–'+(end-1);
@@ -756,8 +838,9 @@ function chartPreview(e){
  }
  return `<div class="slide-el slide-chart" style="${position(e)}" aria-label="${esc(e.name)}"><div class="chart-rows">${e.cats.map((label,i)=>`<div class="chart-row"><span>${esc(label)}</span><div class="chart-track"><div class="chart-bar" style="width:${e.vals[i]/e.axisMax*100}%;background:#${e.colors[i]}"></div></div><b>${fmt(e.vals[i])}</b></div>`).join('')}</div><div class="chart-scale"><span>0%</span><span>${e.axisMax}%</span></div></div>`;
 }
-function preview(s,sourceById,interactiveLinks=false){
+function preview(s,sourceById,interactiveLinks=false,quizSelection=null){
  const d=design(s),src=(s.refs||[]).map(id=>sourceById?.[id]?.title).filter(Boolean).slice(0,3).map(t=>t.length>39?t.slice(0,37)+'…':t).join(' / ');
+ const q=interactiveLinks&&s.studioKind==='quiz'?quizOrder(s):null;
  const body=d.els.map(e=>{
   if(e.type==='text'){
    const url=sourceById?.[e.linkRef]?.url,linked=interactiveLinks&&e.linkRef&&/^https:\/\//i.test(url||''),tag=linked?'a':'div';
@@ -769,7 +852,8 @@ function preview(s,sourceById,interactiveLinks=false){
   if(e.type==='chart')return chartPreview(e);
   return '';
  }).join('');
- return `<div class="preview-slide designed" role="${interactiveLinks&&d.els.some(e=>e.linkRef)?'group':'img'}" aria-label="Slide preview: ${esc(d.title)}"><div class="slide-el slide-header-mask"></div><div class="slide-el slide-header-accent"></div><div class="slide-el slide-header-rule"></div><div class="slide-el slide-title" style="left:5.05%;top:4.65%;width:91%;height:12.13%;font-size:${font(d.header.size)}" data-fit-text><span class="slide-text-content">${esc(d.header.text)}</span></div>${body}${src?`<div class="slide-el slide-sources">${esc((customData(s)?'Framework sources: ':'Sources: ')+src)}</div>`:''}</div>`;
+ const quizHits=q?.answer?q.choices.map((choice,i)=>{const letter=String.fromCharCode(65+i),selected=quizSelection===letter;return `<button type="button" class="slide-el quiz-hit${selected?' chosen':''}" data-action="quiz-answer" data-choice="${letter}" aria-label="${esc(letter+'. '+choice)}" aria-pressed="${selected}" style="${position({x:6.20,y:2.08+i*1.18,w:6.35,h:1.03})}"></button>`}).join(''):'';
+ return `<div class="preview-slide designed" role="${interactiveLinks&&(d.els.some(e=>e.linkRef)||q?.answer)?'group':'img'}" aria-label="Slide preview: ${esc(d.title)}"><div class="slide-el slide-header-mask"></div><div class="slide-el slide-header-accent"></div><div class="slide-el slide-header-rule"></div><div class="slide-el slide-title" style="left:5.05%;top:4.65%;width:91%;height:12.13%;font-size:${font(d.header.size)}" data-fit-text><span class="slide-text-content">${esc(d.header.text)}</span></div>${body}${quizHits}${src?`<div class="slide-el slide-sources">${esc((customData(s)?'Framework sources: ':'Sources: ')+src)}</div>`:''}</div>`;
 }
 
 // Fallback for browser/device font metric variations. Fit at each render and size change.
@@ -795,5 +879,5 @@ if(typeof document!=='undefined'){
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 }
 
-globalThis.SlideDesign={design,preview,titleSize,titleLayout,fitText,colors:C,W,H,kind,dataFields,dataValues,dataDefaults,customData,validateData,withData,notesFor,facilitatorFor};
+globalThis.SlideDesign={design,preview,titleSize,titleLayout,fitText,colors:C,W,H,kind,dataFields,dataValues,dataDefaults,customData,validateData,withData,notesFor,facilitatorFor,quizOrder};
 })();
