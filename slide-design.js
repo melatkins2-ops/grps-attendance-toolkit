@@ -8,19 +8,12 @@ function kind(s){if(s.visualKind&&original().some(x=>x.id===s.visualKind))return
 const percent=(key,label,value,optional=false)=>({key,label,value,type:'number',min:0,max:100,step:.1,optional});
 const integer=(key,label,value,min=0,max=365)=>({key,label,value,type:'number',min,max,step:1});
 const words=(key,label,value,max=50)=>({key,label,value,type:'text',max});
-const supportRows=v=>[['Transportation',v.transportNeed,v.transportConnected],['Food',v.foodNeed,v.foodConnected],['Housing',v.housingNeed,v.housingConnected],['Health access',v.healthNeed,v.healthConnected]];
 const schemas={
- 'definition':[integer('enrolled','Illustrative enrolled days',180,1,365),integer('absent','Days absent',18,0,365)],
- 'partner-access-map':[
-   integer('transportNeed','Transportation requests',24,0,10000),integer('transportConnected','Transportation: confirmed connections',14,0,10000),
-   integer('foodNeed','Food requests',18,0,10000),integer('foodConnected','Food: confirmed connections',15,0,10000),
-   integer('housingNeed','Housing requests',15,0,10000),integer('housingConnected','Housing: confirmed connections',8,0,10000),
-   integer('healthNeed','Health access requests',12,0,10000),integer('healthConnected','Health access: confirmed connections',9,0,10000)],
- 'category-movement':[percent('startS','First review: satisfactory (%)',70),percent('startR','First review: at risk (%)',15),percent('startM','First review: moderate chronic (%)',10),percent('startV','First review: severe chronic (%)',5),percent('endS','Later review: satisfactory (%)',55),percent('endR','Later review: at risk (%)',20),percent('endM','Later review: moderate chronic (%)',15),percent('endV','Later review: severe chronic (%)',10)],
- 'discipline-attendance':[percent('groupA','Chronic absence: no prior suspension (%)',20),percent('groupB','Chronic absence: one or more prior suspensions (%)',45)],
- 'academics-attendance':[percent('groupA','Chronic absence: meets benchmark (%)',18),percent('groupB','Chronic absence: below benchmark (%)',40)],
+ 'district-goal':[percent('actual','Baseline chronic absence (%)',40),percent('target','Target chronic absence (%)',36),words('actualLabel','Baseline label','Where we started',26),words('targetLabel','Target label','Our goal',26)],
+ 'baseline':[percent('k5','K–5 (%)',30),percent('middle','Grades 6–8 (%)',40),percent('high','Grades 9–12 (%)',50),percent('district','District (%)',40),words('context','Data period / school','Example',38)],
+ 'equity':[percent('lunch','Free/reduced lunch (%)',49.5),percent('otherLunch','Without free/reduced lunch (%)',25.5),percent('african','African American (%)',55.7),percent('multi','Two or more ethnic backgrounds (%)',47.8),words('context','Data period / school','2025–26',38)],
  'tiers':[integer('enrolled','Enrolled school days',180,1,365)],
- 'data':[percent('last','Last year at same point (%)',null,true),percent('current','This year at same point (%)',null,true),percent('k5','K–5 (%)',30),percent('middle','Grades 6–8 (%)',40),percent('high','Grades 9–12 (%)',50),words('context','Grade-band data context','Illustrative example',44),integer('scholarMin','Scholars to investigate (minimum)',3,1,30),integer('scholarMax','Scholars to investigate (maximum)',5,1,30)],
+ 'data':[percent('last','Last year at same point (%)',null,true),percent('current','This year at same point (%)',null,true),percent('k5','K–5 (%)',30),percent('middle','Grades 6–8 (%)',40),percent('high','Grades 9–12 (%)',50),words('context','Grade-band data context (school / period)','example figures',44),integer('scholarMin','Scholars to investigate (minimum)',3,1,30),integer('scholarMax','Scholars to investigate (maximum)',5,1,30)],
  'recognition':[integer('consistent','Consistent window: days attended',10,0,10),integer('earlier','Earlier window: days attended',6,0,10),integer('recent','Recent window: days attended',9,0,10)],
  'scenario':[integer('enrolled','Enrolled days',40,1,365),integer('absent','Days absent',6,0,365)],
  'example':[integer('baseEnrolled','Baseline enrolled days',40,1,365),integer('baseAbsent','Baseline days absent',6,0,365),integer('nextEnrolled','Follow-up enrolled days',20,1,365),integer('nextAbsent','Follow-up days absent',1,0,365),integer('planned','Planned check-ins',20,1,365),integer('completed','Completed check-ins',18,0,365)]
@@ -31,7 +24,6 @@ function dataValues(s){return {...dataDefaults(s),...(s.dataValues||{})}}
 function customData(s){return dataFields(s).some(f=>dataValues(s)[f.key]!==f.value)}
 const dec=(n)=>Number(n.toFixed(1)).toString();
 const pct=n=>dec(n)+'%';
-const definitionPct=n=>Number(n.toFixed(2))+'%';
 const axisMax=(vals,base=60)=>Math.min(100,Math.max(base,Math.ceil(Math.max(...vals)/10)*10));
 function validateData(s,raw){
  const v={};for(const f of dataFields(s)){
@@ -40,11 +32,9 @@ function validateData(s,raw){
    const n=Number(a);if(!Number.isFinite(n)||n<f.min||n>f.max||(f.step===1&&!Number.isInteger(n)))throw Error(f.label+' must be '+(f.step===1?'a whole number ':'')+'from '+f.min+' to '+f.max+'.');v[f.key]=f.step===1?n:Math.round(n*10)/10;
  }
  const id=kind(s);
- if(id==='category-movement'&&(Math.abs([v.startS,v.startR,v.startM,v.startV].reduce((a,b)=>a+b,0)-100)>0.001||Math.abs([v.endS,v.endR,v.endM,v.endV].reduce((a,b)=>a+b,0)-100)>0.001))throw Error('The four categories must add up to 100% for each review.');
  if(id==='data'&&((v.last==null)!==(v.current==null)))throw Error('Enter both same-point comparison rates, or leave both blank.');
  if(id==='data'&&v.scholarMin>v.scholarMax)throw Error('The minimum number of scholars cannot exceed the maximum.');
- if((id==='scenario'||id==='definition')&&v.absent>v.enrolled)throw Error('Absent days cannot exceed enrolled days.');
- if(id==='partner-access-map'&&supportRows(v).some(r=>r[2]>r[1]))throw Error('Confirmed connections cannot exceed requests in any category.');
+ if(id==='scenario'&&v.absent>v.enrolled)throw Error('Absent days cannot exceed enrolled days.');
  if(id==='example'&&(v.baseAbsent>v.baseEnrolled||v.nextAbsent>v.nextEnrolled||v.completed>v.planned))throw Error('Absences and completed check-ins cannot exceed their respective totals.');
  return v;
 }
@@ -54,12 +44,9 @@ function withData(s,raw){
  return o;
 }
 function notesFor(s){
- const v=dataValues(s),id=kind(s);
- if(id==='definition')return [...(s.bullets||[]),(customData(s)?'Team-entered illustration: ':'Fictional illustration: ')+v.absent+' of '+v.enrolled+' enrolled school days absent = '+definitionPct(v.absent/v.enrolled*100)+'. '+(v.absent/v.enrolled>=.1?'Meets':'Does not meet')+' the chronic absence threshold. Use actual enrolled days and count all absence reasons. The campaign goal is annual.'];
- if(id==='partner-access-map')return [...(s.bullets||[]),(customData(s)?'Team-entered aggregate request counts; verify dates and definitions: ':'Fictional request counts: ')+supportRows(v).map(r=>r[0]+' '+r[1]+' requests, '+r[2]+' confirmed connections, '+(r[1]-r[2])+' not yet confirmed').join('; ')+'. Count requests, not unique families. Verify unmet needs with families before acting. Map only approved aggregated data.'];
- if(!customData(s))return id==='tiers'?(original().find(x=>x.id==='tiers')?.bullets||s.bullets):s.bullets||[];
+ const v=dataValues(s),id=kind(s);if(!customData(s))return id==='tiers'?(original().find(x=>x.id==='tiers')?.bullets||s.bullets):s.bullets||[];
  const summary=dataFields(s).filter(f=>v[f.key]!=null).map(f=>f.label+': '+v[f.key]).join('; ');
- const context=id==='category-movement'?'Compare consistent cohorts and dates. Category shares sum to 100%. Chronic absence includes both moderate and severe categories. Aggregate movement does not establish individual scholar movement.':id==='discipline-attendance'||id==='academics-attendance'?'Compare verified aggregate rates, check definitions and denominators, and triangulate with other evidence. Association is not causation.':id==='tiers'?'Use actual enrolled days and the established 5%, 10%, and 20% thresholds. This is a whole-day illustration.':id==='data'?'Compare rates at the same point in time, explore patterns by grade band, and use secure scholar-level data to investigate barriers.':id==='recognition'?'Recognize good and improving attendance without pressuring ill scholars to attend.':id==='example'?'Review delivery and both recent and cumulative absence rates.':id==='scenario'?'Illustrative case: consider transportation and connection barriers.':id==='equity'?'Investigate system barriers. Groups may overlap; protect subgroup privacy.':'Use the team-entered values for discussion. Confirm the source and reporting period.';
+ const context=id==='tiers'?'Use actual enrolled days and the established 5%, 10%, and 20% thresholds. This is a whole-day illustration.':id==='data'?'Compare rates at the same point in time, explore patterns by grade band, and use secure scholar-level data to investigate barriers.':id==='recognition'?'Recognize good and improving attendance without pressuring ill scholars to attend.':id==='example'?'Review delivery and both recent and cumulative absence rates.':id==='scenario'?'Illustrative case: consider transportation and connection barriers.':id==='equity'?'Investigate system barriers. Groups may overlap; protect subgroup privacy.':'Use the team-entered values for discussion. Confirm the source and reporting period.';
  return ['Team-entered figures (not verified district statistics): '+summary,context];
 }
 
@@ -67,18 +54,19 @@ function notesFor(s){
 // Curated facilitation guidance, tied to the original source slides rather than user-edited content.
 // The presentation builder, workshop packets and PowerPoint notes use the same guidance.
 const coreFacilitation={
- ...Object.fromEntries(original().filter(s=>s.collection==='master-expansion').map(s=>[s.id,[s.activity,
- ...(['category-movement','discipline-attendance','academics-attendance'].includes(s.id)?['The figures are fictional unless explicitly entered by the team. Compare verified aggregate data, confirm definitions and denominators, and avoid causal conclusions from association.']:['Ask participants to connect the framework with evidence and the experience of scholars and families.']),
- 'Agree on a practical next step, who will own it, and how the team will review progress.']])) ,
-
+ 'district-goal':['Ask: What changes at the district, school and community levels could reduce missed learning time?','Explain relative reduction versus percentage-point change. In this example, 40% × 0.90 = 36%. The figures are examples; use your own verified data.','Have each team name one district or schoolwide lever and the evidence it will review.'],
+ 'baseline':['Ask participants to compare the three grade bands with the district rate. Which pattern warrants closer investigation?','The figures on this slide are examples. Replace them with verified rates for your own school or district.','Identify a grade transition or setting to investigate using the same reporting period and each school’s baseline.'],
+ 'equity':['Ask what conditions or access barriers might contribute to the observed differences. What information is missing?','The free/reduced-lunch gap is 24 percentage points. Groups can overlap. The data identify disparities, not causes or individual characteristics.','Select a pattern to investigate with secure aggregate data, scholar and family voice. Protect small-group privacy.'],
  'definition':['Offer a quick calculation: 6 missed days out of 40 enrolled days. Have a partner explain the result in plain language.','Answer: 15%, which meets the chronic absence threshold. Count all missed days; Strive for Less Than 5 is the campaign goal, not the chronic absence calculation.','Ask how to share the distinction in a caring conversation without blaming a family or encouraging attendance when ill.'],
  'tiers':['Try 8, 9, 18 and 36 days absent in a 180-day year. Ask participants to identify the four categories.','The examples are 0–8, 9–17, 18–35 and 36+. Recalculate for the actual enrolled days rather than using an annual day count midyear.','Identify emerging risk now and determine what information or support is needed. Do not wait for a category change.'],
  'conditions':['Invite participants to name one concrete example of safety, belonging, engagement or well-being in their setting.','Probe for evidence: would a scholar or family describe the same experience? Which conditions can staff influence?','Choose one condition to strengthen and agree on a practical indicator of implementation.'],
  'responsibility':['Ask participants to locate their own role at each tier. Discuss whose work is shared and where handoffs occur.','Tier 1 is the responsibility of all adults; the building team coordinates targeted supports; FSS and the team coordinate individualized supports. Tiers describe intensity, not labels for scholars.','Name a responsible owner for a real workflow and clarify how the team will review delivery.'],
  'team':['Have teams compare the cycle with their last meeting. Which step did they spend the most time on?','A meeting that reads data without diagnosing barriers or reviewing an intervention leaves the cycle incomplete.','Choose one improvement to the next meeting agenda: evidence, a decision, a named owner and a review date.'],
+ 'burton-video':['Open the linked video and ask participants to watch for team roles, routines and decision-making.','Pause after the video. Ask for observed practices rather than assumptions, then discuss what is transferable to another building.','Have each participant name one practice to test and what evidence would show it was useful.'],
  'agenda':['Give teams a few minutes to compare this sequence with the agenda they currently use.','A useful meeting produces decisions, including schoolwide work, not only a list of scholars or calls.','Draft one agenda item with a data question, an action or intervention decision, an owner and a review date.'],
  'leadership':['Ask: Which decision belongs at the district level, which at the building level, and which needs collaboration?','The district aligns tools, reporting and support; building leaders ensure implementation; teams and partners deliver and evaluate supports.','Name one barrier to local implementation that needs district coordination and the appropriate follow-up.'],
- 'data':['Use a secure school report or a fictional example. Compare the same point in time, locate one pattern, then ask what more you need to know.','The grade-band rates are fictional examples, not school or district rates. Verify attendance coding before drawing conclusions.','Choose 3–5 scholars or an appropriate small group for private investigation. Seek family and scholar voice; do not put names in shared PD files.'],
+ 'data':['Use a secure school report or a fictional example. Compare the same point in time, locate one pattern, then ask what more you need to know.','The grade-band rates are historical district figures, not current school rates. Verify attendance coding before drawing conclusions.','Choose 3–5 scholars or an appropriate small group for private investigation. Seek family and scholar voice; do not put names in shared PD files.'],
+ 'reports':['Ask attendees what they need to know: how many, who needs support, or what happened for one scholar?','Choose a building summary, a scholar list or an individual record accordingly. The existing guide lists daily reports for K–5, K–6 and K–8 schools, and period reports for 6–12 schools. Verify local configuration and access permissions.','Practice identifying a report code without exposing student-level information. Use the linked full Synergy guide to confirm the exact report.'],
  'pop':['Try the format: In [setting/time], [group] experiences [verified attendance pattern]. We need to investigate [possible reason].','Separate an observed pattern from a hypothesis. A percentage alone does not establish why scholars are absent.','Draft one evidence-based problem-of-practice statement and identify one additional source or conversation to test it.'],
  'schoolwide':['Ask staff to picture arrival, the school day and the return after an absence. Where can a scholar experience a stronger connection?','Welcome and recognize progress, record attendance accurately and use a caring, non-punitive approach.','Choose one existing PBIS+ practice to strengthen. Define the owner, frequency and how implementation will be checked.'],
  'recognition':['Compare the fictional attendance windows. What could recognition look like for each scholar?','The 6-to-9-day example improves by 3 attended days. Improvement and consistent attendance both deserve recognition. Avoid incentives that pressure ill children to attend.','Redesign one recognition routine so more scholars can experience success. Check who participates and how families experience it.'],
@@ -90,11 +78,12 @@ const coreFacilitation={
  'tier3':['Ask who should be invited to a planning conversation given the actual barrier. Avoid assuming every partner is required.','Use one coordinated plan with FSS and the attendance team. Connect KSSN where assigned and other services as needed. Follow district and applicable IEP/504 processes.','Make a warm handoff, confirm responsibility, and document the plan and review date in approved systems.'],
  'scenario':['Give small groups time to distinguish what is known from what still needs confirmation. Ask for both a transportation and connection inquiry.','Calculate absent days divided by enrolled days. The family and scholar report two possible barriers; verify their interaction before designing a plan.','Each group presents one feasible intervention, a named owner, service frequency, and a review date with delivery and outcome measures.'],
  'voice':['Pair participants. One plays a staff member and the other a caregiver or scholar in a fictional conversation.','Start with a strength, share a verified attendance pattern, listen without judgment, and ask when attendance works better.','Agree on one manageable next step and a follow-up contact. Ask observers what helped create trust.'],
- 'outreach':['Give three situations: celebrating progress, emerging absence risk, and an individualized planning meeting. Ask teams to select a tool.','The communication tool should match the purpose. A letter or call by itself records an action; a plan that addresses the confirmed barrier is the intervention.','Use an accessible language and mode, check understanding and agree on a next step. Use locally approved tools when preparing an actual contact.'],
+ 'outreach':['Give three situations: celebrating progress, emerging absence risk, and an individualized planning meeting. Ask teams to select a tool.','The communication tool should match the purpose. A letter or call by itself records an action; a plan that addresses the confirmed barrier is the intervention.','Use an accessible language and mode, check understanding and agree on a next step. Open the linked GRPS templates when preparing the actual contact.'],
  'plan':['Have teams read the fictional missed-bus example and identify responsibilities on both sides.','A strong plan reflects strengths, the confirmed barrier, a feasible school support, family commitments, a backup and a review date. The example is not a required universal plan.','Complete a fictional success plan; verify the owner and follow-up. Keep actual student records in approved systems.'],
  'measure':['Ask participants for one measure of reach, one of delivery and one of outcome for a fictional support.','Reach means eligible scholars received it. Delivery includes frequency and quality. Outcome measures change in attendance and the barrier.','Select a measurable indicator for each category and a review window. Check implementation before interpreting impact.'],
  'example':['Ask what the recent rate, cumulative rate and check-in delivery each tell us.','In the example, recent absence falls from 15% to 5%, 18/20 check-ins occur, and 7/60 days remain absent year-to-date (11.7%). This is illustrative, not district or scholar data.','Discuss whether to continue, adjust or monitor further. Recent improvement does not erase previous absence and does not alone prove causation.'],
  'decision':['Give teams one fictional example in each decision branch: weak delivery, strong delivery without improvement, and improvement.','Fix implementation before judging impact. If delivered but not improving, revisit the barrier and adapt or intensify. If improving, continue and review before fading.','Have teams explain their decision using evidence of delivery and outcomes, then set a specific next review date.'],
+ 'cop':['Invite teams to reflect on the artifact or practice they brought from the prior session.','Connect foundational practices, root causes, targeted support and monitoring. Use peer feedback and evidence to plan subsequent learning rather than treating sessions as disconnected events.','Identify an artifact or question to bring to the next session. Confirm actual CoP dates in the district calendar.'],
  'closing':['Allow individual reflection, then have each team share one realistic commitment for the next four weeks.','Listen for a deliverable, a responsible person, support needed, and implementation evidence. If the commitment is vague, ask for a specific next action.','Record the commitment, owner and review date in the appropriate team work plan.']
 };
 const lessonFacilitation={
@@ -208,12 +197,6 @@ function design(s){
      t(x+.03,y+2.02,w-.08,.91,r[1]||'',22,false,C.deep);
    });
  };
- const conditionRows=(rows,takeaway)=>{
-   overline(.72,1.72,5.49,'BARRIERS TO PARTICIPATION',C.rust);overline(6.73,1.72,5.82,'PRACTICES THAT CAN HELP');
-   line(6.46,2.14,.03,3.53,C.line);
-   rows.forEach((r,i)=>{let y=2.22+i*1.12;sh(.72,y,.09,.88,C.orange);t(.95,y+.04,4.91,.82,r[0],24,true,C.navy,'l','ctr');arrow(5.89,y+.31,.43,.25,C.sky);t(6.75,y+.04,5.72,.82,r[1],23,false,C.deep,'l','ctr');if(i<rows.length-1){line(.95,y+1.02,4.91,.022,C.line);line(6.75,y+1.02,5.72,.022,C.line)}});
-   foot(takeaway);
- };
  const questions=(rows,x,y,w,h)=>{
    let step=h/rows.length;
    rows.forEach((r,i)=>{
@@ -309,19 +292,12 @@ function design(s){
  if(s.studioKind){
  const main=bullets[0]||'',rest=bullets.slice(1),mark=s.studioLabel||'STRIVE FOR 5',c=canonical(s);
  if(s.studioKind==='quiz'){
-   const choices=quizOrder(s).choices,x=6.20,w=6.35,top=2.08,step=1.18;
-   // Clear left/right split for the facilitated question and three equitable response choices.
-   ink(.68,1.70,5.12,4.45);sh(.68,1.70,5.12,.105,C.orange);
-   overline(.99,1.95,4.54,'KNOWLEDGE CHECK',C.white);
-   t(.99,2.56,4.51,2.70,main,31,true,C.white,'l','ctr','Discussion question');
-   t(.99,5.52,4.49,.45,'Choose the best response.',20,true,'D6EAF6','l','ctr');
-   overline(x,1.72,w,'POSSIBLE RESPONSES');
-   choices.forEach((b,i)=>{const y=top+i*step;
-     sh(x,y,w,1.03,i%2===0?C.pale:'F1F4F5','rect',null,'Response background');
-     circle(x+.16,y+.23,.57,C.blue);label(x+.16,y+.23,.57,.57,String.fromCharCode(65+i),21,C.white);
-     t(x+.91,y+.13,w-1.08,.77,b,25,false,C.deep,'l','ctr','Response '+String.fromCharCode(65+i));
-   });
-   t(x,5.78,w,.37,'Discuss your reasoning before checking the answer.',17,true,C.navy,'l','ctr');
+   // Identical question and choices, with rotated answer positions and no visual answer clue.
+   const choices=quizOrder(s).choices;
+   t(.73,1.78,11.86,1.23,main,35,true,C.navy);
+   line(.73,3.18,11.86,.040,C.orange);
+   const step=choices.length>3?.69:.88;
+   choices.forEach((b,i)=>{const y=3.45+i*step;circle(.80,y+.05,.50,C.blue);label(.80,y+.05,.50,.50,String.fromCharCode(65+i),19,C.white);t(1.53,y,11.01,step-.14,b,26,false,C.deep,'l','ctr');if(i<choices.length-1)line(1.53,y+step-.04,10.99,.021,C.line)});
  }else if(s.studioKind==='case'){
    const key=c?.id?.replace('pb-case-',''),questions=caseDiscussion[key]||rest;
    sh(.67,1.76,5.64,4.15,C.navy);sh(.67,1.76,5.64,.10,C.orange);
@@ -345,205 +321,46 @@ function design(s){
    const step=2.65/Math.max(1,rest.length);
    rest.forEach((b,i)=>{let y=3.35+i*step;sh(.73,y+.09,.09,Math.max(.12,step-.16),i===0?C.orange:C.blue);t(.99,y+.03,11.55,step-.09,b,23,false,C.deep)});
  }
- return {title,header:titleLayout(s.studioKind==='quiz'?title.replace(/\s*[–—-]\s*knowledge check$/i,''):title),category:s.group||'',kind:id,els};
+ return {title,header:titleLayout(title),category:s.group||'',kind:id,els};
  }
  switch(id){
-
-
-
- case 'attendance-milestones':{
-   // Connected stages of a qualitative learning pathway, not a quantitative staircase.
-   const stages=[
-     ['Pre-K / K','Language & routines','Early literacy and learning habits'],
-     ['Elementary','Foundational skills','Reading, math and guided practice'],
-     ['Middle school','Participation','Coursework, belonging and connection'],
-     ['High school','On-track progress','Credits, graduation and next steps']
-   ];
-   overline(.76,1.72,11.79,'WHAT CONSISTENT ATTENDANCE HELPS SCHOLARS BUILD');
-   const xs=[.72,3.76,6.80,9.84],w=2.78;
-   stages.forEach((r,i)=>{let x=xs[i];
-     sh(x,2.28,w,.62,i===3?C.orange:C.navy);label(x+.09,2.31,w-.18,.55,r[0],22,i===3?C.deep:C.white);
-     if(i<3)arrow(x+w+.015,2.47,.225,.24,C.sky);
-     t(x+.06,3.12,w-.12,1.02,r[1],29,true,i===3?C.rust:C.navy,'l');
-     t(x+.06,4.19,w-.12,1.06,r[2],22,false,C.deep);
-     if(i<3)line(x+w+.14,3.15,.022,2.05,C.line);
-   });
-   sh(.73,5.48,11.88,.44,C.pale);
-   label(.82,5.51,11.70,.39,'Each stage builds the foundation for the next.',21,C.navy);
-   foot('PD discussion: Which learning opportunities are most at risk when scholars miss school in your grade span?');break}
-
- case 'attendance-measures':{
-   // Definitions are paired with a mathematically consistent, fictional school comparison.
-   const xs=[.73,4.80,8.87],w=3.73;
-   [['AVERAGE DAILY ATTENDANCE','Share of enrolled student-days attended'],['TRUANCY','Applicable unexcused-absence criteria'],['CHRONIC ABSENCE','Share of scholars missing 10%+ of enrolled days, any reason']].forEach((r,i)=>{
-     let x=xs[i];sh(x,1.72,w,.07,i===2?C.orange:C.blue);
-     t(x,1.87,w,.45,r[0],17,true,i===2?C.rust:C.blue);
-     t(x,2.37,w,.81,r[1],21,true,C.deep);
-   });
-   line(.73,3.30,11.88,.025,C.line);
-   overline(.73,3.43,11.80,'FICTIONAL EXAMPLE: 10 SCHOLARS, 20 ENROLLED DAYS EACH');
-   // Each group has exactly 10 of 200 possible student-days absent (95% ADA).
-   // Group A: one absence per scholar. Group B: two each for five scholars.
-   [['A','0%',0,'1 day missed by each scholar'],['B','50%',5,'2 days missed by five scholars']].forEach((r,i)=>{
-     let y=3.96+i*.86;t(.73,y,1.30,.63,'School '+r[0],21,true,C.navy,'l','ctr');
-     t(2.15,y,2.18,.61,'95% ADA',24,true,C.blue,'l','ctr');
-     for(let j=0;j<10;j++)sh(4.64+j*.36,y+.13,.29,.36,j<r[2]?C.orange:C.pale,'rect',null,'Scholar');
-     t(8.40,y,1.34,.63,r[1],30,true,r[2]?C.rust:C.navy,'l','ctr');
-     t(9.83,y,2.80,.63,r[3],17,false,C.deep,'l','ctr');
-   });
-   t(4.64,5.64,3.54,.28,'Orange = chronically absent scholar',15,true,C.rust);
-   t(8.40,5.64,4.20,.27,'Chronic absence rate',15,true,C.muted);
-   foot('Same average attendance, different chronic absence rates. Truancy cannot be determined from these totals.');break}
-
- case 'practice-pathway':{
-   overline(.72,1.72,11.9,'THEORY OF CHANGE');
-   const steps=[['Mindset','Supportive problem-solving'],['Actionable data','Identify who needs support'],['Capacity','Skills and protected time'],['Strategies','Match support to barriers'],['Outcomes','Review delivery and results']];
-   flow(steps,2.12);
-   foot('A new strategy is only useful when the team can deliver it and learn from results.');break}
- case 'system-readiness':{
-   sh(.68,1.75,11.95,.60,C.navy);t(.88,1.81,3.35,.43,'SYSTEM COMPONENT',18,true,C.white);t(4.17,1.81,8.15,.43,'WHAT TO LOOK FOR',18,true,C.white);
-   const rows=[['Leadership','Clear ownership, priority and review rhythm'],['Data','Accurate, timely evidence shared appropriately'],['Family partnership','Two-way communication and meaningful input'],['Community collaboration','Partners aligned to shared barriers'],['Investment','Protected time, training and sustainable resources']];
-   rows.forEach((r,i)=>{let y=2.39+i*.64;sh(.68,y,11.95,.60,i%2?C.white:C.pale);t(.89,y+.07,3.18,.46,r[0],20,true,C.navy,'l','ctr');t(4.17,y+.07,8.18,.46,r[1],19,false,C.deep,'l','ctr')});foot('Rate each component: established, developing or needs attention. Prioritize one improvement.');break}
- case 'policy-alignment':{
-   overline(.72,1.72,11.87,'A POLICY REVIEW CYCLE');
-   flow([['Review','Find barriers and exclusionary routines'],['Align','Match messaging and support to requirements'],['Listen','Check scholar and family experiences'],['Improve','Assign a change and review evidence']],2.04);
-   foot('A positive attendance approach includes consistent, equitable implementation.');break}
- case 'collective-impact':{
-   ink(.69,1.76,11.94,.93);label(.91,1.84,11.5,.75,'One shared attendance priority and common measures',30,C.white);
-   const rows=[['Schools','Identify needs and deliver supports'],['District departments','Align systems and coordinate resources'],['Community partners','Improve access and address shared barriers']];
-   rows.forEach((r,i)=>{let x=.72+i*4.08;line(x+1.87,2.70,.035,.49,C.sky);sh(x,3.18,3.77,.59,i===2?C.orange:C.blue);label(x+.08,3.22,3.61,.51,r[0],21,i===2?C.deep:C.white);t(x+.08,3.96,3.61,1.04,r[1],25,true,C.navy,'ctr');line(x+1.87,5.04,.035,.44,C.sky)});
-   sh(.69,5.48,11.94,.37,C.pale);label(.86,5.48,11.6,.37,'Shared review: reach, barriers removed, attendance outcomes',19,C.navy);
-   foot('Coordinate complementary work through a regular communication and decision rhythm.');break}
- case 'partner-access-map':{
-   // Editable aggregate request comparison, intentionally fictional rather than actual KSSN counts.
-   const rows=supportRows(v),total=rows.reduce((a,r)=>a+r[1],0),connection=rows.reduce((a,r)=>a+r[2],0),outstanding=total-connection;
-   const max=Math.max(1,...rows.map(r=>r[1]));
-   overline(.72,1.72,8.15,changed?'TEAM-ENTERED AGGREGATE REQUESTS':'FICTIONAL EXAMPLE: SUPPORT REQUESTS');
-   sh(.73,2.20,.22,.20,C.blue);t(1.02,2.13,3.25,.34,'Confirmed connections',17,true,C.navy,'l','ctr');
-   sh(4.30,2.20,.22,.20,C.orange);t(4.60,2.13,3.55,.26,'Not yet confirmed',17,true,C.rust,'l','ctr');
-   rows.forEach((r,i)=>{
-     const y=2.67+i*.73,bx=3.13,bw=3.68,have=r[2],gap=r[1]-have;
-     t(.73,y,2.28,.53,r[0],21,true,C.deep,'l','ctr');
-     if(have)sh(bx,y+.08,bw*have/max,.36,C.blue,'rect',null,'Confirmed connections');
-     if(gap)sh(bx+bw*have/max,y+.08,bw*gap/max,.36,C.orange,'rect',null,'Not yet confirmed');
-     if(!r[1])line(bx,y+.24,bw,.018,C.line);
-     t(6.95,y,1.30,.52,have+'/'+r[1],18,true,C.navy,'r','ctr');
-     t(8.37,y,.62,.52,String(gap),19,true,C.rust,'r','ctr');
-   });
-   t(6.82,2.41,1.44,.25,'Confirmed / total',14,true,C.navy,'r','ctr');
-   t(8.37,2.41,.62,.25,'Open',14,true,C.rust,'r','ctr');
-   t(.73,5.69,8.26,.24,'Counts are requests, not unique families. Verify unmet needs before acting.',15,false,C.muted);
-   ink(9.33,1.73,3.30,4.17);sh(9.33,1.73,3.30,.10,C.orange);
-   overline(9.58,2.02,2.78,'OPEN REQUESTS',C.white);
-   big(9.57,2.53,2.84,1.10,String(outstanding),61,C.white);
-   t(9.58,3.66,2.78,.62,'of '+total+' requests',22,true,C.white,'l','ctr');
-   line(9.58,4.44,2.77,.034,'86B7D5');
-   t(9.58,4.62,2.78,.99,'Inventory partners, confirm access and close gaps.',19,true,C.white);
-   foot('Compare approved aggregate areas; never display individual addresses. Coordinate a response and monitor access.');break}
-
- case 'condition-safety':{
-   conditionRows([['Food, housing or health needs','Connect basic-needs and health supports.'],['Unsafe travel or fear of harm','Provide trusted reporting and timely safety response.'],['Illness and missed school','Share current health guidance and help with re-entry.']],'Check access, family feedback and attendance patterns.');break}
- case 'condition-belonging':{
-   conditionRows([['Unwelcoming climate','Welcome scholars by name and support re-entry.'],['Weak adult connections','Use advisory, morning meetings and a trusted adult.'],['Limited peer or activity connection','Offer inclusive clubs, enrichment and peer connection.']],'Ask scholars whether they feel that they belong and can name a trusted adult.');break}
- case 'condition-learning':{
-   conditionRows([['Academic frustration','Provide rigorous instruction with appropriate learning supports.'],['Limited relevance or engagement','Use culturally affirming learning, projects and mentoring.'],['Credit or schedule barriers','Plan appropriate credit recovery and flexible learning pathways.']],'Check course participation, support access and attendance together.');break}
- case 'condition-wellbeing':{
-   conditionRows([['Stress, trauma or unmet need','Use restorative check-ins and appropriate health supports.'],['Need for regulation support','Teach and model emotional regulation and help-seeking.'],['Adult stress and workload','Protect collaboration time and staff well-being.']],'Invite scholar and staff feedback and check access to supports.');break}
- case 'attendance-iceberg':{
-   overline(.72,1.72,5.1,'WHAT WE CAN SEE');
-   // Two-part editable conceptual diagram with a labeled waterline.
-   sh(.71,2.12,6.04,1.20,C.pale);sh(.71,3.32,6.04,2.46,C.blue);
-   poly(2.11,2.27,3.26,1.05,[[0,1],[.31,.42],[.44,0],[.68,.36],[1,1]],C.sky,'Visible iceberg');
-   poly(1.58,3.32,4.33,2.31,[[0,0],[1,0],[.88,.53],[.56,1],[.22,.77]],C.navy,'Hidden iceberg');
-   line(.71,3.31,6.04,.05,C.orange);
-   label(1.12,2.88,5.22,.42,'Missed days and late arrivals',19,C.navy);
-   label(1.99,3.59,3.57,.79,'Barriers beneath the surface',25,C.white);
-   label(2.09,4.53,3.36,.68,'Systemic racism and unequal access',19,C.white);
-   overline(7.08,1.72,5.45,'POSSIBLE UNDERLYING FACTORS',C.rust);
-   const rs=[['Basic needs','Poverty, food and housing insecurity'],['Health and circumstances','Health challenges, trauma, family responsibilities'],['Conditions and systems','Unsafe environments and punitive practices']];
-   rs.forEach((r,i)=>{let y=2.16+i*1.19;t(7.10,y,5.38,.48,r[0],24,true,C.navy);t(7.10,y+.52,5.38,.66,r[1],21,false,C.deep);if(i<2)line(7.10,y+1.13,5.38,.022,C.line)});
-   foot('Start with curiosity: verify barriers with scholars and families and identify conditions we can change.');break}
- case 'category-movement':{
-   const initial=[v.startS,v.startR,v.startM,v.startV],later=[v.endS,v.endR,v.endM,v.endV],ch1=v.startM+v.startV,ch2=v.endM+v.endV;
-   overline(.72,1.70,11.9,changed?'TEAM-ENTERED FIGURES · VERIFY THE COHORT':'ILLUSTRATIVE COHORT · PERCENT OF SCHOLARS');
-   const colors=[C.blue,C.sky,C.orange,C.rust],names=['Satisfactory','At risk','Moderate chronic','Severe chronic'];
-   const x=.83,w=11.65;
-   [['First review',initial],['Later review',later]].forEach((r,i)=>{let y=2.24+i*1.30;t(x,y,w,.37,r[0],21,true,C.navy);let offset=0;r[1].forEach((value,j)=>{if(value>0)sh(x+w*offset/100,y+.44,w*value/100,.54,colors[j]);offset+=value;})});
-   // Exact numbers below the two aligned stacked bars, including small/zero segments.
-   names.forEach((n,i)=>{let xx=.83+i*3.00;sh(xx,4.84,.25,.25,colors[i]);t(xx+.32,4.76,2.54,.41,n,17,true,C.deep);t(xx,5.15,2.80,.52,pct(initial[i])+' to '+pct(later[i]),24,true,C.navy)});
-   foot('Chronic absence: '+pct(ch1)+' to '+pct(ch2)+'. Aggregate shifts do not establish individual movement.');break}
- case 'discipline-attendance':
- case 'academics-attendance':{
-   const disc=id==='discipline-attendance';
-   overline(.72,1.71,11.89,changed?'TEAM-ENTERED COMPARISON · VERIFY SOURCE AND DENOMINATORS':'ILLUSTRATIVE COMPARISON · CHRONIC ABSENCE');
-   const cats=disc?['No prior suspension','1+ prior suspensions']:['Meets benchmark','Below benchmark'];
-   chart(.73,2.19,7.25,3.65,cats,[v.groupA,v.groupB],[C.blue,C.orange],axisMax([v.groupA,v.groupB],60),'column',{name:'Chronic absence (%)',labelSize:22,catSize:16,majorUnit:20});
-   ink(8.22,2.19,4.40,3.65);
-   const diff=v.groupB-v.groupA;
-   overline(8.49,2.39,3.85,'PERCENTAGE-POINT DIFFERENCE',C.white);big(8.49,2.88,3.83,1.15,(diff>0?'+':'')+dec(diff),65,C.white);
-   panelText(8.49,4.15,3.83,1.30,disc?'Examine missed instruction, climate and re-entry.':'Examine learning supports and course participation.',24,C.white,true);
-   foot('Association does not establish causation. Verify the pattern with additional evidence.');break}
- case 'family-partnership-framework':{
-   const rows=[['Communication','Two-way information'],['Growth & development','Family and staff capacity'],['Equity','Access and participation'],['Parent voice','Feedback and shared decisions']];
-   rows.forEach((r,i)=>{let x=.73+(i%2)*6.10,y=1.81+Math.floor(i/2)*1.56;sh(x,y,.095,1.33,i%2?C.orange:C.blue);t(x+.24,y+.06,5.65,.54,r[0],26,true,C.navy);t(x+.24,y+.69,5.65,.53,r[1],21,false,C.deep)});
-   sh(.72,5.13,11.88,.66,C.navy);label(.87,5.17,3.15,.57,'Trust building',22,C.white);line(4.13,5.28,.024,.36,C.sky);label(4.29,5.17,5.46,.57,'Strengths-based relationships',22,C.white);line(9.89,5.28,.024,.36,C.sky);label(10.06,5.17,2.35,.57,'Co-design',22,C.white);
-   foot('Keep the whole child at the center of family, school and community partnership.');break}
- case 'family-partnership-measures':{
-   sh(.69,1.76,11.94,.61,C.navy);t(.91,1.84,3.68,.43,'PARTNERSHIP GOAL',18,true,C.white);t(4.71,1.84,7.58,.43,'EXAMPLES OF QUALITY INDICATORS',18,true,C.white);
-   const rows=[['Capacity','Participation and changes in family/staff confidence'],['Communication','Family-reported clarity and quality of two-way information'],['Shared decisions','Follow-up and caregiver-reported influence'],['Equity','Participation and resource access across groups']];
-   rows.forEach((r,i)=>{let y=2.43+i*.79;sh(.69,y,11.94,.72,i%2?C.white:C.pale);t(.92,y+.08,3.54,.56,r[0],22,true,C.navy,'l','ctr');t(4.71,y+.08,7.58,.56,r[1],20,false,C.deep,'l','ctr')});
-   foot('Set baselines, protect privacy, and invite families to help interpret the results.');break}
- case 'family-learning':{
-   const rows=[['Parenting & child development','Home learning, routines and advocacy'],['Navigating education','Transitions, school expectations and education pathways'],['Personal development','Communication and practical skills'],['Health & wellness','Resources and relevant learning opportunities']];
-   rows.forEach((r,i)=>{let x=.72+(i%2)*6.10,y=1.83+Math.floor(i/2)*1.86;sh(x,y,.10,1.61,i%2?C.orange:C.blue);t(x+.27,y+.07,5.52,.70,r[0],26,true,C.navy);t(x+.27,y+.82,5.52,.69,r[1],22,false,C.deep)});
-   foot('Co-design opportunities with caregivers. Connect families to current Parent University resources.');break}
- case 'integrated-family-updates':{
-   const rows=[['Attendance','Recent verified pattern'],['Learning','Course participation and assignment status'],['Next step','Specific support and invitation to respond']];
-   rows.forEach((r,i)=>{let y=1.84+i*1.23;sh(.70,y,.10,.98,i===2?C.orange:C.blue);t(.97,y+.03,2.87,.83,r[0],26,true,C.navy,'l','ctr');t(4.02,y+.03,4.28,.83,r[1],23,false,C.deep,'l','ctr');if(i<2)line(.97,y+1.10,7.29,.026,C.line)});
-   ink(8.61,1.84,4.00,3.93);overline(8.90,2.11,3.39,'ONE COORDINATED UPDATE',C.white);big(8.90,2.64,3.40,1.30,'Connect and respond',39,C.white);panelText(8.90,4.13,3.40,1.21,'Preferred language and channel; follow up on support.',24,C.white,true);
-   foot('Use verified information, practical next steps and an opportunity for family response.');break}
- case 'sel-competencies':{
-   const rows=[['Self-awareness','Recognize emotions, strengths and needs.'],['Self-management','Regulate emotions, thoughts and behaviors.'],['Social awareness','Take perspectives and show empathy.'],['Relationship skills','Communicate, collaborate and resolve conflict.'],['Responsible decision-making','Consider safety, consequences and ethical choices.']];
-   rows.forEach((r,i)=>{let y=1.77+i*.81;sh(.72,y,.12,.67,i===4?C.orange:C.blue);t(.98,y+.04,5.00,.59,r[0],25,true,C.navy,'l','ctr');t(6.16,y+.04,6.36,.59,r[1],22,false,C.deep,'l','ctr');if(i<4)line(.99,y+.74,11.54,.022,C.line)});
-   foot('Practice the competencies through everyday relationships and learning.');break}
- case 'sel-in-practice':{
-   const rows=[['School culture','Adults model respect and reinforce positive behavior'],['Explicit instruction','Teach and practice skills during learning'],['Integration','Use skills in academic tasks and transitions'],['Family & community','Share approaches and invite input and enrichment']];
-   rows.forEach((r,i)=>{let x=.72+(i%2)*6.10,y=1.80+Math.floor(i/2)*1.95;sh(x,y,.10,1.65,i%2?C.orange:C.blue);t(x+.27,y+.06,5.58,.65,r[0],28,true,C.navy);t(x+.27,y+.82,5.58,.72,r[1],23,false,C.deep)});
-   foot('Review whether scholars experience the intended practices and support.');break}
- case 'restorative-circles':{
-   // Editable circle layout and facilitation sequence; no photograph of real scholars.
-   const cx=3.16,cy=3.85,rad=1.50;
-   for(let i=0;i<8;i++){let a=2*Math.PI*i/8-Math.PI/2;circle(cx+rad*Math.cos(a)-.27,cy+rad*Math.sin(a)-.27,.54,i===0?C.orange:C.blue)}
-   circle(cx-.97,cy-.97,1.94,C.pale);label(cx-.77,cy-.62,1.54,1.24,'Trust\nand care',23,C.navy);
-   overline(5.55,1.77,6.99,'FACILITATION ROUTINE');
-   const rows=[['Set norms','Predictable, inclusive space'],['Invite','Low-risk prompt and option to pass'],['Practice','Listen, show empathy, take perspectives'],['Respond','Follow safety and appropriate restorative procedures']];
-   rows.forEach((r,i)=>{let y=2.26+i*.84;t(5.56,y,2.12,.67,r[0],23,true,C.navy,'l','ctr');t(7.89,y,4.65,.67,r[1],20,false,C.deep,'l','ctr');if(i<3)line(5.56,y+.73,6.94,.020,C.line)});
-   foot('Community-building circles strengthen relationships. Follow up individually when support is needed.');break}
-
  case 'district-goal':{
- chart(.68,1.83,7.70,3.94,['Baseline','Goal'],[40,36],[C.blue,C.orange],60,'column',{labelSize:22,catSize:18});sh(8.67,1.83,3.92,3.94,C.navy);overline(8.97,2.12,3.31,'ILLUSTRATIVE EXAMPLE',C.white);big(8.97,2.66,3.29,1.35,'10%',63,C.white);t(8.97,4.16,3.29,1.15,'relative reduction (4 percentage points)',23,true,C.white);foot('Fictional example. Set a goal with verified local data.');break}
+   overline(.67,1.67,8.5,changed?'CHRONIC ABSENCE • TEAM-ENTERED FIGURES':'DISTRICTWIDE CHRONIC ABSENCE');
+   chart(.60,2.10,7.86,3.92,[v.actualLabel,v.targetLabel],[v.actual,v.target],[C.blue,C.orange],axisMax([v.actual,v.target],50),'column',{majorUnit:10,labelSize:25,catSize:19});
+   ink(8.78,1.71,3.86,4.36);sh(8.78,1.71,.10,4.36,C.orange);
+   overline(9.05,2.00,3.32,'DISTRICT TARGET',C.white);
+   big(9.03,2.43,3.40,1.32,v.actual?(changed?pct(Math.abs(v.actual-v.target)/v.actual*100):'10%'):'N/A',76,C.white);
+   panelText(9.07,3.84,3.24,.70,v.target>v.actual?'relative increase':'relative reduction',27,C.white,true);
+   line(9.07,4.71,3.22,.045,C.sky);
+   panelText(9.07,4.84,3.24,.83,dec(Math.abs(v.actual-v.target))+' percentage points',24,C.white,true);
+   break}
+ case 'baseline':{
+   overline(.67,1.69,8.5,v.context.toUpperCase()+(changed?' • TEAM-ENTERED':' CHRONIC ABSENCE'));
+   chart(.58,2.11,8.00,3.77,['K–5','Grades 6–8','Grades 9–12'],[v.k5,v.middle,v.high],[C.sky,C.blue,C.orange],axisMax([v.k5,v.middle,v.high]),'column',{labelSize:24,catSize:20});
+   ink(8.87,1.78,3.76,4.05);
+   overline(9.12,2.05,3.24,'K–5 VS. GRADES 9–12',C.white);
+   big(9.12,2.51,3.24,1.27,dec(Math.abs(v.high-v.k5)),76,C.white);
+   panelText(9.12,3.80,3.20,.70,'percentage-point gap',25,C.white,true);
+   line(9.12,4.70,3.15,.04,C.sky);
+   panelText(9.12,4.85,3.20,.64,'District: '+pct(v.district),24,C.white,true);
+   foot('Compare with the same point in time and each school’s baseline.');break}
+ case 'equity':{
+   overline(.67,1.65,9,v.context.toUpperCase()+(changed?' • TEAM-ENTERED':' CHRONIC ABSENCE'));
+   chart(.47,2.02,8.98,3.96,['Free/reduced lunch','Without free/reduced lunch','African American','Two or more ethnic backgrounds'],[v.lunch,v.otherLunch,v.african,v.multi],[C.blue,C.sky,C.orange,C.blue],axisMax([v.lunch,v.otherLunch,v.african,v.multi]),'bar',{labelSize:21,catSize:17});
+   sh(9.65,1.77,2.98,4.04,C.warm);sh(9.65,1.77,2.98,.08,C.orange);
+   overline(9.87,2.07,2.53,'LUNCH-STATUS GAP',C.rust);
+   big(9.85,2.55,2.55,1.32,dec(Math.abs(v.lunch-v.otherLunch)),78,C.rust);
+   panelText(9.87,3.92,2.54,1.12,'percentage points',26,C.navy,true);
+   foot('Investigate system barriers. Groups may overlap; protect subgroup privacy.');break}
  case 'definition':{
-   const a=v.absent,n=v.enrolled,rate=a/n*100,isChronic=rate>=10;
-   // A campaign goal and a statistical threshold are different measures, presented without redundancy.
-   sh(.72,1.72,5.79,.065,C.orange);sh(6.84,1.72,5.78,.065,C.blue);
-   overline(.72,1.89,5.77,'STRIVE FOR LESS THAN 5',C.rust);
-   big(.72,2.35,5.77,1.19,'< 5 days',55,C.navy);
-   t(.72,3.60,5.77,.70,'Campaign goal for the school year',24,true,C.deep);
-   overline(6.84,1.89,5.76,'CHRONIC ABSENCE',C.blue);
-   big(6.84,2.35,5.77,1.19,'10% or more',52,C.blue);
-   t(6.84,3.60,5.77,.70,'of enrolled school days missed, any reason',23,true,C.deep);
-   line(6.64,1.87,.025,2.37,C.line);
-   sh(.72,4.45,11.90,1.45,C.pale);
-   overline(.96,4.55,7.50,changed?'TEAM-ENTERED ILLUSTRATION':'ILLUSTRATIVE EXAMPLE');
-   const bx=.96,by=5.00,bw=6.64;
-   sh(bx,by,bw,.31,C.blue);
-   if(a>0)sh(bx+bw*(n-a)/n,by,bw*a/n,.31,C.orange,'rect',null,'Days absent');
-   t(bx,5.36,6.64,.34,(n-a)+' attended  ·  '+a+' absent  ·  '+n+' enrolled',18,true,C.navy,'l','ctr');
-   line(7.88,4.73,.025,.92,C.sky);
-   t(8.14,4.59,4.21,.66,definitionPct(rate),36,true,isChronic?C.rust:C.blue,'l','ctr');
-   t(8.14,5.28,4.21,.48,isChronic?'Meets chronic absence threshold':'Below chronic absence threshold',19,true,C.deep,'l','ctr');
-   foot('All absence reasons count. Calculate using verified enrolled days; the campaign goal is annual.');break}
-
+   asset(6.13,1.85,6.45,3.43,'campaign',16/9,'Official GRPS Strive for Less Than 5 attendance playbook cover');
+   overline(.70,1.91,5.08,'CHRONIC ABSENCE');
+   big(.70,2.27,5.23,1.42,'10%+',80,C.blue);
+   t(.70,3.76,5.18,.70,'of enrolled days absent',30,true,C.navy);
+   t(.70,4.56,5.15,.87,'Any reason for absence counts.',23,false,C.deep);
+   t(6.12,5.32,6.45,.47,'Campaign goal: fewer than 5 days absent',21,true,C.rust,'ctr');
+   foot('Use verified enrolled days. Chronic absence and truancy are different measures.');
+   break}
  case 'tiers':{
    const a=Math.ceil(v.enrolled*.05),b=Math.ceil(v.enrolled*.10),c=Math.ceil(v.enrolled*.20);
    const range=(start,end)=>start>=end?'—':start===end-1?String(start):start+'–'+(end-1);
@@ -601,7 +418,7 @@ function design(s){
    for(let i=0;i<2;i++){let yy=3.50+i*.90,rate=i?v.current:v.last,col=i?C.orange:C.blue;if(rate!=null){sh(.84,yy,2.29,.20,C.pale);if(rate>0)sh(.84,yy,2.29*rate/100,.20,col);t(3.15,yy-.11,1.00,.42,pct(rate),20,true,C.navy,'r','ctr');}else{line(.84,yy,3.17,.075,col);circle(.77,yy-.065,.20,col);circle(3.91,yy-.065,.20,col);}}
    if(v.last==null)line(4.00,3.32,.023,1.27,C.rust);
    t(.70,4.66,3.65,.79,'Same point in the school year',21,true,C.navy);
-   // Fictional grade-band example.
+   // Authentic district grade-band data; intentionally a local worked example.
    const rows=[['K–5',v.k5],['6–8',v.middle],['9–12',v.high]],max=axisMax([v.k5,v.middle,v.high]);
    rows.forEach((r,i)=>{let yy=2.98+i*.61;t(4.82,yy,.90,.35,r[0],17,true,C.deep);if(r[1]>0)sh(5.77,yy+.04,1.78*r[1]/max,.28,i===2?C.orange:C.blue);t(7.62,yy-.025,.89,.42,r[1].toFixed(1)+'%',18,true,C.navy,'r')});
    t(4.82,4.86,3.65,.77,(changed?v.context+' • team-entered figures':v.context+' chronic absence by grade band'),19,true,C.navy);
@@ -612,14 +429,38 @@ function design(s){
    t(8.90,5.22,3.64,.55,'Investigate '+(v.scholarMin===v.scholarMax?v.scholarMin:v.scholarMin+'–'+v.scholarMax)+(v.scholarMax===1?' scholar':' scholars'),22,true,C.navy,'ctr');
    foot('Check attendance coding before interpreting a pattern.');
    break}
-
+ case 'reports':{
+   // The finder is a readable reference table rather than five cramped cards.
+   const rows=[
+    ['BUILDING','U-CHRON-028','Cumulative CA Status'],
+    ['SCHOLAR LIST','U-CHRON-027','Chronic Absent Student Detail'],
+    ['SCHOLAR LIST','ATD406 / ATP405','Student List by Attendance'],
+    ['INDIVIDUAL','ATD201 / ATP201','Attendance Profile'],
+    ['INDIVIDUAL','U-ATT001','Attendance with Notes']
+   ];
+   overline(.76,1.71,2.68,'REPORT SCOPE');overline(3.60,1.71,4.00,'REPORT CODE');overline(7.67,1.71,4.89,'REPORT NAME');
+   line(.73,2.11,11.85,.045,C.orange);
+   rows.forEach((r,i)=>{let y=2.23+i*.66;t(.76,y,2.67,.55,r[0],17,true,C.muted,'l','ctr');t(3.60,y,3.93,.55,r[1],25,true,C.blue,'l','ctr');t(7.67,y,4.88,.55,r[2],23,true,C.navy,'l','ctr');if(i<rows.length-1)line(.76,y+.59,11.78,.022,C.line)});
+   t(.76,5.62,11.77,.34,'Verify daily or period reporting, role permissions and school configuration.',17,false,C.deep);
+   foot('Choose the report that answers your question. Open the linked full Synergy guide.');break}
  case 'pop':{
    ink(.67,1.73,11.99,1.22);t(.94,1.88,11.41,.90,'Who is missing school? Where? When?',37,true,C.white,'l','ctr');
    flow([['Pattern','Actual attendance data'],['Possible cause','A hypothesis to test'],['Confirm','Scholar + family voice'],['Intervention','A support we can deliver']],3.10);
    break}
  case 'schoolwide':{
-  flow([['Arrival','Welcome and record attendance accurately'],['During the day','Connect with a trusted adult'],['After absence','Reconnect, listen and offer support']],2.00);foot('Recognize good and improving attendance, including punctuality.');break}
-
+   // Editorial composition with the actual GRPS Attendance Playbook photograph.
+   ink(.66,1.72,5.08,4.18);sh(.66,1.72,.09,4.18,C.orange);
+   overline(.94,1.91,4.55,'EVERY SCHOLAR. EVERY DAY.',C.white);
+   const moments=[['Arrival','Welcome scholars; record attendance accurately.'],['During the day','Connect with a trusted adult.'],['After an absence','Reconnect, listen and offer support.']];
+   moments.forEach((r,i)=>{let y=2.39+i*1.03;
+     sh(.96,y+.07,.08,.72,C.orange);t(1.16,y,4.26,.39,r[0],25,true,C.white);
+     t(1.16,y+.40,4.26,.59,r[1],19,false,C.white);
+     if(i<2)line(1.16,y+.96,4.20,.016,C.sky);
+   });
+   asset(5.96,1.72,6.67,3.76,'schoolwide-photo',1744/982,'GRPS Attendance Playbook, universal and proactive strategies');
+   t(5.96,5.52,6.62,.34,'GRPS Attendance Playbook · Universal & proactive strategies',14,false,C.muted);
+   foot('Recognize good and improving attendance, including punctuality.');
+   break}
  case 'recognition':{
    overline(.70,1.69,12,'ILLUSTRATIVE 10-DAY ATTENDANCE WINDOWS');
    // Three two-week attendance calendars with filled dates; compare directly.
@@ -646,8 +487,12 @@ function design(s){
    foot('Every campaign needs a named owner and a way to review its results.');
    break}
  case 'root':{
- const items=[['Barriers','Transportation, housing, health'],['Aversion','Safety or learning concerns'],['Disengagement','Weak relationships or engagement'],['Misconceptions','Missed learning or cumulative days']];items.forEach((r,i)=>{let x=.72+(i%2)*6.08,y=1.78+Math.floor(i/2)*1.92;sh(x,y,.10,1.55,i%2?C.orange:C.blue);t(x+.30,y+.05,5.4,.64,r[0],30,true,C.navy);t(x+.30,y+.78,5.3,.70,r[1],23,false,C.deep)});foot('Confirm the cause with scholars and families before selecting support.');break}
-
+   // Authentic pictograms from the GRPS CoP 2 deck; editable captions.
+   const items=[['Barriers','Transportation, housing, health','barriers',128/92],['Aversion','Safety or learning concerns','aversion',121/123],['Disengagement','Weak relationships or engagement','disengagement',119/118],['Myths / misconceptions','Missed learning or cumulative days','myths',116/133]];
+   items.forEach((r,i)=>{let x=.72+(i%2)*6.08,yy=1.86+Math.floor(i/2)*1.94;asset(x,yy,1.60,1.52,r[2],r[3],r[0]+' pictogram from CoP 2');t(x+1.84,yy+.10,4.15,.72,r[0],28,true,C.navy);t(x+1.84,yy+.90,4.10,.68,r[1],21,false,C.deep)});
+   line(.78,3.65,11.77,.025,C.line);
+   foot('Confirm the cause with scholars and families before selecting support.');
+   break}
  case 'action':{
    overline(.72,1.87,5.27,'ACTION',C.rust);overline(7.03,1.87,5.27,'INTERVENTION',C.blue);
    // The path shows a call revealing a barrier, and support that addresses it.
@@ -758,7 +603,20 @@ function design(s){
      t(7.17,r.y+r.h+.09,5.34,.54,r.sub,20,false,C.deep);
    }
    foot('The tier describes the intensity of support, not the scholar.');break}
-
+ case 'burton-video':{
+   // A video opening slide; the large link is a native, editable PowerPoint hyperlink.
+   ink(.67,1.77,5.58,4.03);
+   sh(.67,1.77,.10,4.03,C.orange);
+   overline(.99,2.10,4.95,'GRPS SCHOOL SPOTLIGHT',C.white);
+   big(.99,2.69,4.93,1.04,'Attendance\nteam in practice',34,C.white);
+   sh(.99,4.15,4.89,.95,C.white,'roundRect');
+   t(1.17,4.28,4.53,.68,'Watch video on Vimeo',27,true,C.blue,'ctr','ctr','Watch video on Vimeo');
+   els[els.length-1].linkRef=192;
+   overline(6.80,2.06,5.70,'AS YOU WATCH',C.rust);
+   t(6.80,2.66,5.74,1.19,'How does the team organize its attendance work?',30,true,C.navy);
+   line(6.80,4.00,5.74,.04,C.sky);
+   t(6.80,4.30,5.74,1.35,'What could your school’s attendance team adapt?',30,true,C.navy);
+   break}
  case 'team':{
    overline(.68,1.68,11.9,'THE ATTENDANCE TEAM’S CONTINUOUS IMPROVEMENT CYCLE');
    const steps=[['Review data','Trends, grade bands, subgroups and emerging risk'],['Understand + design','Listen to scholars and families; match support to barriers'],['Monitor + adjust','Check implementation and results; mobilize partners']];
@@ -807,7 +665,11 @@ function design(s){
    rows.forEach((r,i)=>{let y=2.37+i*1.08;circle(.75,y+.12,.42,i===2?C.blue:C.rust);t(1.43,y,5.95,.78,r[0],27,true,C.navy,'l','ctr');arrow(7.35,y+.30,.51,.25,C.sky);t(8.10,y,4.46,.78,r[1],25,true,C.navy,'l','ctr');if(i<2)line(.75,y+.92,11.81,.025,C.line)});
    foot('Check implementation evidence before deciding whether an intervention is effective.');
    break}
-
+ case 'cop':{
+   const marks=[['OCT 6','Foundational practices'],['DEC 8','Root causes + advanced tiers'],['NEXT SESSIONS','Peer check-ins + evidence']];
+   line(.91,3.04,11.46,.10,C.blue);
+   marks.forEach((r,i)=>{let x=.67+i*4.03;circle(x+1.48,2.78,.66,i===2?C.orange:C.blue);t(x+.05,1.77,3.72,.76,r[0],27,true,C.navy,'ctr','ctr');t(x+.11,3.85,3.58,1.35,r[1],30,true,C.navy,'ctr','t')});
+   foot('Use evidence from schools to shape the next sessions.');break}
  case 'closing':{
    ink(.67,1.76,5.20,4.13);sh(.67,1.76,5.20,.10,C.orange);
    overline(.99,2.07,4.53,'THE NEXT',C.white);
@@ -838,13 +700,12 @@ function chartPreview(e){
  }
  return `<div class="slide-el slide-chart" style="${position(e)}" aria-label="${esc(e.name)}"><div class="chart-rows">${e.cats.map((label,i)=>`<div class="chart-row"><span>${esc(label)}</span><div class="chart-track"><div class="chart-bar" style="width:${e.vals[i]/e.axisMax*100}%;background:#${e.colors[i]}"></div></div><b>${fmt(e.vals[i])}</b></div>`).join('')}</div><div class="chart-scale"><span>0%</span><span>${e.axisMax}%</span></div></div>`;
 }
-function preview(s,sourceById,interactiveLinks=false,quizSelection=null){
+function preview(s,sourceById,interactiveLinks=false){
  const d=design(s),src=(s.refs||[]).map(id=>sourceById?.[id]?.title).filter(Boolean).slice(0,3).map(t=>t.length>39?t.slice(0,37)+'…':t).join(' / ');
- const q=interactiveLinks&&s.studioKind==='quiz'?quizOrder(s):null;
  const body=d.els.map(e=>{
   if(e.type==='text'){
    const url=sourceById?.[e.linkRef]?.url,linked=interactiveLinks&&e.linkRef&&/^https:\/\//i.test(url||''),tag=linked?'a':'div';
-   return `<${tag} class="slide-el slide-text${linked?' slide-video-link':''}" ${linked?`href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Open linked source"`:''} style="${position(e)};font-size:${font(e.size)};font-weight:${e.bold?700:400};color:#${e.color};text-align:${e.align==='ctr'?'center':e.align==='r'?'right':'left'};${e.vAlign==='ctr'?'display:flex;flex-direction:column;justify-content:center;':''}" data-fit-text><span class="slide-text-content">${esc(e.text)}</span></${tag}>`;
+   return `<${tag} class="slide-el slide-text${linked?' slide-video-link':''}" ${linked?`href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Watch Burton Elementary Attendance Team video on Vimeo"`:''} style="${position(e)};font-size:${font(e.size)};font-weight:${e.bold?700:400};color:#${e.color};text-align:${e.align==='ctr'?'center':e.align==='r'?'right':'left'};${e.vAlign==='ctr'?'display:flex;flex-direction:column;justify-content:center;':''}" data-fit-text><span class="slide-text-content">${esc(e.text)}</span></${tag}>`;
   }
   if(e.type==='rect')return `<div class="slide-el slide-shape geom-${esc(e.geom||'rect')}" style="${position(e)};background:${e.fill?'#'+e.fill:'transparent'};${e.stroke?'border:1px solid #'+e.stroke:''}"></div>`;
   if(e.type==='poly')return `<div class="slide-el" aria-label="${esc(e.name)}" style="${position(e)};background:#${e.fill};clip-path:polygon(${e.points.map(p=>p.map(n=>n*100+'%').join(' ')).join(',')})"></div>`;
@@ -852,8 +713,7 @@ function preview(s,sourceById,interactiveLinks=false,quizSelection=null){
   if(e.type==='chart')return chartPreview(e);
   return '';
  }).join('');
- const quizHits=q?.answer?q.choices.map((choice,i)=>{const letter=String.fromCharCode(65+i),selected=quizSelection===letter;return `<button type="button" class="slide-el quiz-hit${selected?' chosen':''}" data-action="quiz-answer" data-choice="${letter}" aria-label="${esc(letter+'. '+choice)}" aria-pressed="${selected}" style="${position({x:6.20,y:2.08+i*1.18,w:6.35,h:1.03})}"></button>`}).join(''):'';
- return `<div class="preview-slide designed" role="${interactiveLinks&&(d.els.some(e=>e.linkRef)||q?.answer)?'group':'img'}" aria-label="Slide preview: ${esc(d.title)}"><div class="slide-el slide-header-mask"></div><div class="slide-el slide-header-accent"></div><div class="slide-el slide-header-rule"></div><div class="slide-el slide-title" style="left:5.05%;top:4.65%;width:91%;height:12.13%;font-size:${font(d.header.size)}" data-fit-text><span class="slide-text-content">${esc(d.header.text)}</span></div>${body}${quizHits}${src?`<div class="slide-el slide-sources">${esc((customData(s)?'Framework sources: ':'Sources: ')+src)}</div>`:''}</div>`;
+ return `<div class="preview-slide designed" role="${interactiveLinks&&d.els.some(e=>e.linkRef)?'group':'img'}" aria-label="Slide preview: ${esc(d.title)}"><div class="slide-el slide-header-mask"></div><div class="slide-el slide-header-accent"></div><div class="slide-el slide-header-rule"></div><div class="slide-el slide-title" style="left:5.05%;top:4.65%;width:91%;height:12.13%;font-size:${font(d.header.size)}" data-fit-text><span class="slide-text-content">${esc(d.header.text)}</span></div>${body}${src?`<div class="slide-el slide-sources">${esc((customData(s)?'Framework sources: ':'Sources: ')+src)}</div>`:''}</div>`;
 }
 
 // Fallback for browser/device font metric variations. Fit at each render and size change.
@@ -879,5 +739,5 @@ if(typeof document!=='undefined'){
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 }
 
-globalThis.SlideDesign={design,preview,titleSize,titleLayout,fitText,colors:C,W,H,kind,dataFields,dataValues,dataDefaults,customData,validateData,withData,notesFor,facilitatorFor,quizOrder};
+globalThis.SlideDesign={design,preview,titleSize,titleLayout,fitText,colors:C,W,H,kind,dataFields,dataValues,dataDefaults,customData,validateData,withData,notesFor,facilitatorFor};
 })();
