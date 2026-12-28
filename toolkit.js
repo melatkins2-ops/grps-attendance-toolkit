@@ -99,7 +99,7 @@ const tilePic=(key,photo)=>M.public?`<span class="mini" aria-hidden="true" inert
 function home(){
  const p=st.pick,on=(k,v)=>`data-a="choose" data-k="${k}" data-v="${v}" aria-pressed="${k==='min'?p.min===+v:p[k].includes(v)}"`,cop=TOPICS.filter(t=>/^cop/.test(t.id));
  const soon=DATES.map(([title,d,k])=>({title,k,d:day(d)})).filter(t=>daysTo(t.d)>=0);
- main.innerHTML=`<div class="wrap"><h1>Build an attendance session</h1><div class="top"><h2>Topics</h2><p>Choose one or more.</p></div>
+ main.innerHTML=`<div class="wrap"><h1>Build an attendance session</h1><div class="top"><h2>Topics</h2><p>Choose one or more.</p><a class="button" href="#slides">See all slides</a></div>
  <div class="tiles">${TOPICS.filter(t=>!/^cop/.test(t.id)).map(t=>`<button type="button" class="tile" ${on('topics',t.id)}>${tilePic(t.id,t.photo)}${TICK}<span>${esc(t.label)}</span></button>`).join('')}
  <div class="tile duo">${tilePic('cop','lockers')}<div>${cop.map(t=>`<button type="button" ${on('topics',t.id)}>${esc(t.label)}</button>`).join('')}</div></div></div>
  <div class="asks"><section><h2>Audience</h2><div class="chips">${AUDIENCES.map(a=>`<button type="button" ${on('auds',a.id)}>${esc(a.name[0].toUpperCase()+a.name.slice(1))}</button>`).join('')}</div></section>
@@ -110,6 +110,44 @@ function home(){
  tray();
 }
 function tray(){const p=st.pick,s=compose(p),n=p.topics.length,el=$('#tray');if(el)el.innerHTML=`<p>${n===1?esc(TOPICS.find(t=>t.id===p.topics[0]).label):n+' topics'}, ${p.min} minutes: ${s.slides.length} slides, a facilitator guide and a handout</p><div>${btn('Download it all','quick','','ghost')}${btn('Show my slides','start','','dark')}</div>`}
+
+/* ---------- all slides ---------- */
+let showSec='all',slideQuery='';
+const picked=()=>(st.picked=(st.picked||[]).filter(id=>slideById[id]));
+const secOf=s=>homeOf[s.id]?.sec||'more';
+const slideGroups=()=>[...M.sections.filter(s=>MAP[s.id]).map(s=>[s.id,s.title,Object.values(MAP[s.id]).flat().map(id=>slideById[id]).filter(Boolean)]),['more','More slides',D.slides.filter(s=>!homeOf[s.id])]].map(([id,l,a])=>[id,l,[...new Set(a)].filter(s=>secOf(s)===id)]).filter(g=>g[2].length);
+const pickMin=id=>weight(slideById[id])>2?5:3;
+function slidesPage(){
+ const g=slideGroups(),n=g.reduce((a,x)=>a+x[2].length,0);
+ main.innerHTML=`<div class="wrap"><h1>All slides</h1><p>Tap the slides you want, in the order you want to show them.</p>
+ <div class="find"><label for="sq">Search the slides</label><input id="sq" type="search" value="${esc(slideQuery)}" autocomplete="off" placeholder="Try “tardy” or “family”"></div>
+ <div class="chips secs" role="group" aria-label="Show">${[['all','All',n],...g.map(([id,l,a])=>[id,l,a.length]),['picked','My picks',picked().length]].map(([id,l,c])=>`<button type="button" data-a="showsec" data-v="${id}" aria-pressed="${showSec===id}">${esc(l)} <span${id==='picked'?' id="pn"':''}>${c}</span></button>`).join('')}</div>
+ <div id="grid"></div></div><div class="tray" id="ptray"></div>`;
+ drawGrid();
+}
+function drawGrid(){
+ const w=slideQuery.toLowerCase().split(/\s+/).filter(Boolean),hit=s=>{const x=[nameOf(s),s.title,...(s.bullets||[]),kindOf(s)].join(' ').toLowerCase();return w.every(q=>x.includes(q))};
+ const g=(showSec==='picked'?[['picked','My picks',picked().map(id=>slideById[id])]]:slideGroups().filter(x=>showSec==='all'||x[0]===showSec)).map(([id,l,a])=>[id,l,a.filter(hit)]).filter(x=>x[2].length);
+ $('#grid').innerHTML=g.length?g.map(([,l,a])=>`<section><h2>${esc(l)}</h2><ul class="pickers">${a.map(s=>`<li><button type="button" class="pk" data-a="pick" data-id="${s.id}" aria-label="${esc(nameOf(s))}">${thumb(s)}<b aria-hidden="true"></b><span>${esc(nameOf(s))}</span></button>${btn('View larger','peek',`data-id="${s.id}" aria-label="View ${esc(nameOf(s))} larger"`,'link')}</li>`).join('')}</ul></section>`).join(''):`<p class="none">${showSec==='picked'&&!picked().length?'You have not picked any slides yet.':'No slides match. Try one word, or choose All.'}</p>`;
+ paintPicks();
+}
+function paintPicks(){
+ const p=picked(),s=session();
+ $$('#grid .pk').forEach(b=>{const i=p.indexOf(b.dataset.id);b.setAttribute('aria-pressed',i>=0);b.querySelector('b').textContent=i<0?'':i+1});
+ const n=$('#pn');if(n)n.textContent=p.length;const min=p.reduce((a,id)=>a+pickMin(id),0);
+ $('#ptray').innerHTML=`<p>${p.length?`${p.length} slide${p.length>1?'s':''} picked, about ${min} minutes`:'No slides picked yet'}</p><div>${p.length?btn('Clear','unpick')+(s?.slides.length?btn('Add to session','picksadd'):'')+btn('Build my slides','picksnew','','dark'):''}</div>`;
+}
+function togglePick(id){const p=picked(),i=p.indexOf(id);if(i<0)p.push(id);else p.splice(i,1);save();showSec==='picked'?drawGrid():paintPicks()}
+function buildPicks(){
+ const slides=picked().map(id=>({id,min:pickMin(id)})),secs=[...new Set(slides.map(x=>secOf(slideById[x.id])))];
+ const s={key:'s'+Date.now(),title:secs.length===1&&secById[secs[0]]?secById[secs[0]].title:'Attendance session',topics:[],auds:['all'],min:total({slides}),cover:true,presenter:'Attendance Lead Team',slides};
+ st.sessions.unshift(s);st.sessions=st.sessions.slice(0,20);st.open=s.key;st.picked=[];at=0;undo=[];save();go('session');
+}
+function addPicks(){
+ const s=session(),have=new Set(s.slides.map(x=>x.id)),add=picked().filter(id=>!have.has(id)),skip=picked().length-add.length;
+ undo.push(clone(s));s.slides.splice(s.slides.at(-1)?.id==='closing'?-1:s.slides.length,0,...add.map(id=>({id,min:pickMin(id)})));
+ st.picked=[];save();go('session');say(`Added ${add.length} slide${add.length===1?'':'s'}.${skip?` ${skip} already in this session.`:''}`);
+}
 
 /* ---------- master file ---------- */
 function items(b){return b.items.map(i=>i.k==='p'?`<p>${md(i.t)}</p>`:i.k==='ul'?`<ul>${i.rows.map(r=>`<li>${md(r)}</li>`).join('')}</ul>`:
@@ -326,9 +364,9 @@ const recordDoc=()=>word('Attendance support record','Complete this in an approv
 
 /* ---------- dialog ---------- */
 function peek(id){mode='';const s=slideById[id],h=homeOf[id],on=inSession(id);
- dlg.innerHTML=`<div class="dhead"><h2 id="dlg-title">${esc(nameOf(s))}</h2>${btn('Close','close')}</div><div class="show">${SD.preview(s,srcById,true)}</div><p class="small">${kindOf(s)}${h?`, from ${esc(secById[h.sec].title)}`:''}</p><ul class="say">${SD.facilitatorFor(s).map(n=>`<li>${esc(n)}</li>`).join('')}</ul><p>${btn(on?'Remove from session':'Add to session','add',`data-id="${id}" data-close="1"`,'dark')}</p>`;if(!dlg.open)dlg.showModal()}
+ dlg.innerHTML=`<div class="dhead"><h2 id="dlg-title">${esc(nameOf(s))}</h2>${btn('Close','close')}</div><div class="show">${SD.preview(s,srcById,true)}</div><p class="small">${kindOf(s)}${h?`, from ${esc(secById[h.sec].title)}`:''}</p><ul class="say">${SD.facilitatorFor(s).map(n=>`<li>${esc(n)}</li>`).join('')}</ul><p>${location.hash==='#slides'?btn(picked().includes(id)?'Remove from my picks':'Pick this slide','pick',`data-id="${id}" data-close="1"`,'dark'):btn(on?'Remove from session':'Add to session','add',`data-id="${id}" data-close="1"`,'dark')}</p>`;if(!dlg.open)dlg.showModal()}
 let addSec='team';
-function adder(){mode='add';dlg.innerHTML=`<div class="dhead"><h2 id="dlg-title">Add slides</h2>${btn('Done','close','','dark')}</div><div class="addbar"><label for="a-sec">Part of the master file</label><select id="a-sec">${M.sections.filter(s=>MAP[s.id]).map(s=>`<option value="${s.id}"${s.id===addSec?' selected':''}>${esc(s.title)}</option>`).join('')}</select>${btn('Write my own slide','own')}</div><ul class="cards">${Object.values(MAP[addSec]).flat().map(id=>card(slideById[id])).join('')}</ul>`;if(!dlg.open)dlg.showModal()}
+function adder(){mode='add';dlg.innerHTML=`<div class="dhead"><h2 id="dlg-title">Add slides</h2>${btn('Done','close','','dark')}</div><div class="addbar"><label for="a-sec">Part of the master file</label><select id="a-sec">${M.sections.filter(s=>MAP[s.id]).map(s=>`<option value="${s.id}"${s.id===addSec?' selected':''}>${esc(s.title)}</option>`).join('')}</select>${btn('Write my own slide','own')}<a class="button" href="#slides">See all slides</a></div><ul class="cards">${Object.values(MAP[addSec]).flat().map(id=>card(slideById[id])).join('')}</ul>`;if(!dlg.open)dlg.showModal()}
 function toggle(id){
  let s=session();if(!s){s={key:'s'+Date.now(),title:'Attendance session',topics:[],auds:['all'],min:30,cover:true,presenter:'Attendance Lead Team',slides:[]};st.sessions=[s];st.open=s.key}
  const i=s.slides.findIndex(x=>x.id===id);undo.push(clone(s));
@@ -343,7 +381,7 @@ function draw(){
  const [r,...x]=(location.hash.slice(1)||'home').split('-'),sub=x.join('-');
  if(r==='master')secView=secById[sub]?sub:'';
  const keep=document.activeElement?.id;
- ({home,master,session:sessionPage,tracker:trackerPage,tools:toolsPage}[r]||home)(sub);
+ ({home,master,session:sessionPage,tracker:trackerPage,tools:toolsPage,slides:slidesPage}[r]||home)(sub);
  if(mode==='edit'&&dlg.open)editor();
  $$('header nav a').forEach(a=>a.hash==='#'+r?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  if(keep&&document.getElementById(keep))document.getElementById(keep).focus({preventScroll:true});
@@ -366,6 +404,11 @@ document.addEventListener('click',e=>{
  case 'quick':busy(b,()=>download(compose(st.pick),'zip'));break;
  case 'plan':{const q=planFor(d.t);if(q)openPlan(q)}say('Built from the tracker. Change anything you like.');break;
  case 'peek':peek(d.id);break;
+ case 'pick':togglePick(d.id);if(d.close)dlg.close();break;
+ case 'showsec':showSec=d.v;$$('.secs button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawGrid();break;
+ case 'unpick':{const was=picked();st.picked=[];save();drawGrid();window.__put=()=>{st.picked=was;save();draw();say('Restored.')};say('Cleared your picks.',btn('Undo','putback','','link'));break}
+ case 'picksnew':buildPicks();break;
+ case 'picksadd':addPicks();break;
  case 'add':toggle(d.id);if(d.close)dlg.close();break;
  case 'close':dlg.close();break;
  case 'more':at=s.slides.length-1;if(at>0&&s.slides[at].id==='closing')at--;if(s.slides[at]&&homeOf[s.slides[at].id])addSec=homeOf[s.slides[at].id].sec;adder();break;
@@ -401,7 +444,7 @@ document.addEventListener('change',e=>{const t=e.target;
  else if(t.id==='s-title')change(o=>{o.title=t.value.replace(/\s+/g,' ').trim()||'Attendance session'});
  else if(t.id==='e-title')change(o=>{const x=o.slides[at],v=t.value.trim();if(!v||(!x.own&&[slideById[x.id].title,SD.design(clone(slideById[x.id])).title].includes(v))){if(!x.own)delete x.title}else x.title=v});
 });
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='q'){query=t.value;drawRead()}else if(t.dataset.tk&&t.dataset.full===undefined&&t.type!=='date'){setTool(toolAt,t.dataset.tk,t.value);$('#tout').innerHTML=toolOut()}else if(t.matches('#dlg [data-f],#dlg [data-w],#dlg [data-xl],#dlg [data-xv]'))applyEdits();else if(t.id==='e-note'){session().slides[at].note=t.value;save()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='q'){query=t.value;drawRead()}else if(t.id==='sq'){slideQuery=t.value;drawGrid()}else if(t.dataset.tk&&t.dataset.full===undefined&&t.type!=='date'){setTool(toolAt,t.dataset.tk,t.value);$('#tout').innerHTML=toolOut()}else if(t.matches('#dlg [data-f],#dlg [data-w],#dlg [data-xl],#dlg [data-xv]'))applyEdits();else if(t.id==='e-note'){session().slides[at].note=t.value;save()}});
 document.addEventListener('keydown',e=>{if(!stage.open)return;if([' ','Enter','ArrowRight','ArrowDown','PageDown'].includes(e.key)&&!(e.target.dataset?.a==='unpresent'&&[' ','Enter'].includes(e.key))){e.preventDefault();advance(1)}else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){e.preventDefault();advance(-1)}});
 stage.addEventListener('click',e=>{if(!e.target.closest('button'))advance(1)});stage.addEventListener('close',()=>{if(document.fullscreenElement)document.exitFullscreen()});
 dlg.addEventListener('close',()=>{mode='';clearInterval(step);if(location.hash==='#session')draw()});
