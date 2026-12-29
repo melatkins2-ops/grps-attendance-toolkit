@@ -16,7 +16,7 @@ for(const s of D.slides)if(s.links)s.refs=[...new Set(s.links.map(([,u])=>srcByU
 const slideById=Object.fromEntries(D.slides.map(s=>[s.id,s]));
 const secById=Object.fromEntries(M.sections.map(s=>[s.id,s]));
 const homeOf={};for(const [sec,blocks] of Object.entries(MAP))for(const [b,ids] of Object.entries(blocks))for(const id of ids)homeOf[id]={sec,b};
-const blockLinks=(sec,b)=>secById[sec].blocks.find(x=>x.id===b).items.filter(i=>i.k==='links').flatMap(i=>i.links);
+const blockLinks=(sec,b)=>(secById[sec]?.blocks.find(x=>x.id===b)?.items||[]).filter(i=>i.k==='links').flatMap(i=>i.links);
 const kindOf=s=>s.studioKind==='quiz'?'Knowledge check':s.studioKind==='case'?'Practice case':s.table?'From the master file':'Slide';
 
 /* ---------- saved state ---------- */
@@ -92,7 +92,7 @@ const tracker=()=>st.tracker?.rows?.[0]?.strategy!==undefined?st.tracker.rows:M.
 const trackerDate=()=>new Date((st.tracker?.date||M.asOf)+'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
 
 /* The public edition shows a slide on each tile, because scholar photos need clearance before they go on a public page. */
-const FACE={basics:'tiers',team:'mt-meeting-1',data:'baseline',prevention:'conditions',supports:'attendance-iceberg',family:'integrated-family-updates',monitoring:'measure',library:'action',cop:'practice-pathway'};
+const FACE={basics:'tiers',team:'mt-meeting-1',data:'baseline',prevention:'conditions',supports:'attendance-iceberg',family:'integrated-family-updates',monitoring:'measure',library:'action',high:'hs-one-class',cop:'practice-pathway'};
 const tilePic=(key,photo)=>M.public?`<span class="mini" aria-hidden="true" inert>${SD.preview(slideById[FACE[key]]||slideById.tiers,srcById,false)}</span>`:`<img src="assets/photos/${photo}.jpg" alt="${ALT[photo]}" class="p-${photo}">`;
 
 /* ---------- home ---------- */
@@ -101,7 +101,7 @@ function home(){
  const soon=DATES().map(([title,d,k])=>({title,k,d:day(d)})).filter(t=>daysTo(t.d)>=0);
  main.innerHTML=`<div class="wrap"><h1>Build an attendance session</h1><p class="now"><strong>${esc(MO.find(m=>m.id===nowMonth().id).name)}: ${esc(MO.find(m=>m.id===nowMonth().id).theme)}</strong> <a href="#year-${nowMonth().id}">Open this month’s kit</a></p><div class="top"><h2>Topics</h2><p>Choose one or more.</p><a class="button" href="#slides">See all slides</a></div>
  <div class="tiles">${TOPICS.filter(t=>!/^cop/.test(t.id)).map(t=>`<button type="button" class="tile" ${on('topics',t.id)}>${tilePic(t.id,t.photo)}${TICK}<span>${esc(t.label)}</span></button>`).join('')}
- <div class="tile duo">${tilePic('cop','lockers')}<div>${cop.map(t=>`<button type="button" ${on('topics',t.id)}>${esc(t.label)}</button>`).join('')}</div></div></div>
+ <div class="tile duo"><strong>Community of Practice sessions</strong><div>${cop.map(t=>`<button type="button" ${on('topics',t.id)}>${esc(t.label)}</button>`).join('')}</div></div></div>
  <div class="asks"><section><h2>Audience</h2><div class="chips">${AUDIENCES.map(a=>`<button type="button" ${on('auds',a.id)}>${esc(a.name[0].toUpperCase()+a.name.slice(1))}</button>`).join('')}</div></section>
  <section><h2>Minutes</h2><div class="mins">${[15,30,60,90].map(m=>`<button type="button" ${on('min',m)}>${m}</button>`).join('')}</div></section></div></div>
  <div class="tray" id="tray"></div>
@@ -116,6 +116,7 @@ const JOBS=[['Lead a session or staff meeting','Pick a topic, who it is for and 
  ['Run our attendance team meeting','Use the 55-minute agenda and four questions about your data.','tools-talk','Lead a data conversation'],
  ['Reach a family','Copy a message in English or Spanish, or print a one-page handout.','tools-messages','Write a message'],
  ['Help a scholar who keeps missing school','Ask why first, then match a support and set the review dates.','tools-interview','Find the root cause'],
+ ['Work on high school attendance','A data dive, a scholar focus group guide, a credit plan and a poster.','tools-high','Open high school tools'],
  ['Find the right Synergy report','Search by question or report code.','tools-reports','Find a report'],
  ['Get ready for this month','Flyer, social posts, sign, announcement and newsletter wording.','year','Open the year']];
 function start(sub){
@@ -131,7 +132,7 @@ function start(sub){
 let showSec='all',slideQuery='';
 const picked=()=>(st.picked=(st.picked||[]).filter(id=>slideById[id]));
 const secOf=s=>homeOf[s.id]?.sec||'more';
-const slideGroups=()=>[...M.sections.filter(s=>MAP[s.id]).map(s=>[s.id,s.title,Object.values(MAP[s.id]).flat().map(id=>slideById[id]).filter(Boolean)]),['more','More slides',D.slides.filter(s=>!homeOf[s.id])]].map(([id,l,a])=>[id,l,[...new Set(a)].filter(s=>secOf(s)===id)]).filter(g=>g[2].length);
+const slideGroups=()=>[...[...M.sections.filter(s=>MAP[s.id]),...(MAP.high?[{id:'high',title:'High school'}]:[])].map(s=>[s.id,s.title,Object.values(MAP[s.id]).flat().map(id=>slideById[id]).filter(Boolean)]),['more','More slides',D.slides.filter(s=>!homeOf[s.id])]].map(([id,l,a])=>[id,l,[...new Set(a)].filter(s=>secOf(s)===id)]).filter(g=>g[2].length);
 const pickMin=id=>weight(slideById[id])>2?5:3;
 function slidesPage(){
  const g=slideGroups(),n=g.reduce((a,x)=>a+x[2].length,0);
@@ -506,9 +507,9 @@ const recordDoc=()=>word('Attendance support record','Complete this in an approv
 
 /* ---------- dialog ---------- */
 function peek(id){mode='';const s=slideById[id],h=homeOf[id],on=inSession(id);
- dlg.innerHTML=`<div class="dhead"><h2 id="dlg-title">${esc(nameOf(s))}</h2>${btn('Close','close')}</div><div class="show">${SD.preview(s,srcById,true)}</div><p class="small">${kindOf(s)}${h?`, from ${esc(secById[h.sec].title)}`:''}</p><ul class="say">${SD.facilitatorFor(s).map(n=>`<li>${esc(n)}</li>`).join('')}</ul><p>${location.hash==='#slides'?btn(picked().includes(id)?'Remove from my picks':'Pick this slide','pick',`data-id="${id}" data-close="1"`,'dark'):btn(on?'Remove from session':'Add to session','add',`data-id="${id}" data-close="1"`,'dark')}</p>`;if(!dlg.open)dlg.showModal()}
+ dlg.innerHTML=`<div class="dhead"><h2 id="dlg-title">${esc(nameOf(s))}</h2>${btn('Close','close')}</div><div class="show">${SD.preview(s,srcById,true)}</div><p class="small">${kindOf(s)}${h?`, from ${esc(secById[h.sec]?.title||'High school')}`:''}</p><ul class="say">${SD.facilitatorFor(s).map(n=>`<li>${esc(n)}</li>`).join('')}</ul><p>${location.hash==='#slides'?btn(picked().includes(id)?'Remove from my picks':'Pick this slide','pick',`data-id="${id}" data-close="1"`,'dark'):btn(on?'Remove from session':'Add to session','add',`data-id="${id}" data-close="1"`,'dark')}</p>`;if(!dlg.open)dlg.showModal()}
 let addSec='team';
-function adder(){mode='add';dlg.innerHTML=`<div class="dhead"><h2 id="dlg-title">Add slides</h2>${btn('Done','close','','dark')}</div><div class="addbar"><label for="a-sec">Part of the master file</label><select id="a-sec">${M.sections.filter(s=>MAP[s.id]).map(s=>`<option value="${s.id}"${s.id===addSec?' selected':''}>${esc(s.title)}</option>`).join('')}</select>${btn('Write my own slide','own')}<a class="button" href="#slides">See all slides</a></div><ul class="cards">${Object.values(MAP[addSec]).flat().map(id=>card(slideById[id])).join('')}</ul>`;if(!dlg.open)dlg.showModal()}
+function adder(){mode='add';dlg.innerHTML=`<div class="dhead"><h2 id="dlg-title">Add slides</h2>${btn('Done','close','','dark')}</div><div class="addbar"><label for="a-sec">Part of the master file</label><select id="a-sec">${[...M.sections.filter(s=>MAP[s.id]),...(MAP.high?[{id:'high',title:'High school'}]:[])].map(s=>`<option value="${s.id}"${s.id===addSec?' selected':''}>${esc(s.title)}</option>`).join('')}</select>${btn('Write my own slide','own')}<a class="button" href="#slides">See all slides</a></div><ul class="cards">${Object.values(MAP[addSec]).flat().map(id=>card(slideById[id])).join('')}</ul>`;if(!dlg.open)dlg.showModal()}
 function toggle(id){
  let s=session();if(!s){s={key:'s'+Date.now(),title:'Attendance session',topics:[],auds:['all'],min:30,cover:true,presenter:'Attendance Lead Team',slides:[]};st.sessions=[s];st.open=s.key}
  const i=s.slides.findIndex(x=>x.id===id);undo.push(clone(s));

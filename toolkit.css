@@ -123,3 +123,7 @@ dialog{border:0;border-radius:6px;padding:22px clamp(16px,2.4vw,32px) 30px;width
 .know li{padding-left:22px;position:relative;margin:8px 0}.know li::before{content:"";position:absolute;left:4px;top:.62em;width:7px;height:7px;background:var(--blue);border-radius:50%}
 @media(max-width:700px){.jobs li{flex-direction:column;align-items:stretch;gap:12px}.jobs .button{min-width:0}.three{grid-template-columns:1fr}}
 .tel{white-space:nowrap}
+/* Community of Practice sits in its own row under the topics */
+.duo{grid-column:1/-1;display:flex;align-items:center;gap:20px;padding:8px 8px 8px 16px;overflow:visible}.duo>strong{flex:none}.duo>div{flex:1;gap:8px}.duo button,.duo button+button{border:1px solid var(--line);border-radius:4px;font-size:16px}
+@media(max-width:700px){.duo{display:block;padding:12px}.duo>div{margin-top:8px}}
+.hand.one li{max-width:270px}.hand.one img{max-width:100%;height:auto}
