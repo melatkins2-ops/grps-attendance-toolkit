@@ -1,7 +1,7 @@
 /* GRPS Attendance Toolkit: home, master file, sessions and tracker. No build step. */
 (()=>{
 'use strict';
-const D=window.HUB_DATA,M=window.MASTER,{MAP,TOPICS,AUDIENCES,PLANS,DATES,plain}=window.RECIPES,SD=window.SlideDesign,O=window.OfficeKit;
+const D=window.HUB_DATA,M=window.MASTER,{MAP,TOPICS,AUDIENCES,PLANS,plain}=window.RECIPES,Y=window.YEAR,MO=window.MONTHS,KIT=window.KIT,DATES=()=>Y.cops(Y.now()),SD=window.SlideDesign,O=window.OfficeKit;
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],main=$('#main'),dlg=$('#dlg');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -98,8 +98,8 @@ const tilePic=(key,photo)=>M.public?`<span class="mini" aria-hidden="true" inert
 /* ---------- home ---------- */
 function home(){
  const p=st.pick,on=(k,v)=>`data-a="choose" data-k="${k}" data-v="${v}" aria-pressed="${k==='min'?p.min===+v:p[k].includes(v)}"`,cop=TOPICS.filter(t=>/^cop/.test(t.id));
- const soon=DATES.map(([title,d,k])=>({title,k,d:day(d)})).filter(t=>daysTo(t.d)>=0);
- main.innerHTML=`<div class="wrap"><h1>Build an attendance session</h1><div class="top"><h2>Topics</h2><p>Choose one or more.</p><a class="button" href="#slides">See all slides</a></div>
+ const soon=DATES().map(([title,d,k])=>({title,k,d:day(d)})).filter(t=>daysTo(t.d)>=0);
+ main.innerHTML=`<div class="wrap"><h1>Build an attendance session</h1><p class="now"><strong>${esc(MO.find(m=>m.id===nowMonth().id).name)}: ${esc(MO.find(m=>m.id===nowMonth().id).theme)}</strong> <a href="#year-${nowMonth().id}">Open this month’s kit</a></p><div class="top"><h2>Topics</h2><p>Choose one or more.</p><a class="button" href="#slides">See all slides</a></div>
  <div class="tiles">${TOPICS.filter(t=>!/^cop/.test(t.id)).map(t=>`<button type="button" class="tile" ${on('topics',t.id)}>${tilePic(t.id,t.photo)}${TICK}<span>${esc(t.label)}</span></button>`).join('')}
  <div class="tile duo">${tilePic('cop','lockers')}<div>${cop.map(t=>`<button type="button" ${on('topics',t.id)}>${esc(t.label)}</button>`).join('')}</div></div></div>
  <div class="asks"><section><h2>Audience</h2><div class="chips">${AUDIENCES.map(a=>`<button type="button" ${on('auds',a.id)}>${esc(a.name[0].toUpperCase()+a.name.slice(1))}</button>`).join('')}</div></section>
@@ -252,20 +252,14 @@ const people=r=>String(r.owner||'').split(',').map(x=>x.trim()).filter(Boolean);
 function needs(r){const a=day(r.asOf),old=r.status&&a&&-daysTo(a)>31;return [!r.owner&&'a lead',!r.status&&'a status',old&&'a status update',!r.next&&'a next step',!r.due&&'a due date'].filter(Boolean)}
 const byStatus=rows=>[...rows].sort((a,b)=>(ORDER.indexOf(a.status)+9)%9-(ORDER.indexOf(b.status)+9)%9);
 let who='';
-const nextDates=()=>[...DATES.map(([t,d,k])=>[day(d),t,k]),...(window.PLAYBOOK_DATA?.MOMENTS||[]).map(m=>[day(m.d),m.t])].filter(x=>x[0]&&daysTo(x[0])>=0).sort((a,b)=>a[0]-b[0]).slice(0,6);
+const nextDates=()=>[...DATES().map(([t,d,k])=>[day(d),t,k]),...Y.moments(Y.now()).map(m=>[day(m.d),m.t])].filter(x=>x[0]&&daysTo(x[0])>=0).sort((a,b)=>a[0]-b[0]).slice(0,6);
 const strategies=()=>`<ul class="fw">${window.AttendanceFramework.strategies.map(f=>`<li><h3>${esc(f.title)}</h3><p>${esc(f.activities.join('; '))}.</p></li>`).join('')}</ul>`;
-function publicWork(){
- main.innerHTML=`<div class="wrap track"><h1>Our work</h1><p>The project tracker, team files and meeting notes stay in Google Drive. Sign in with your GRPS account to open them.</p>
- <p class="acts"><a class="button dark" href="${M.drive}" target="_blank" rel="noopener">Open the team Drive</a><a class="button" href="${M.doc}" target="_blank" rel="noopener">Open the attendance master file</a></p>
- <ol class="dates">${nextDates().map(([d,t,k])=>`<li${k?' class="cop"':''}><strong>${d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</strong>${esc(k||t)}${k?btn('Build it','plan',`data-t="${k}" aria-label="Build ${k}"`,'link'):''}</li>`).join('')}</ol>
- <h2>What the work includes</h2>${strategies()}</div>`;
-}
 function trackerPage(){
- if(M.public)return publicWork();
+ if(M.public)return yearPage('');
  const rows=tracker(),open=rows.filter(r=>!finished(r)),done=rows.filter(finished),off=open.filter(r=>r.status==='Off track').length;
  const names=[...new Set(open.flatMap(people))].map(n=>[n,open.filter(r=>people(r).includes(n)).length]).sort((a,b)=>b[1]-a[1]);if(who&&!names.some(n=>n[0]===who))who='';
  const shown=open.filter(r=>!who||people(r).includes(who)),labels=[...new Set(byStatus(shown).map(r=>r.status))];
- const dates=[...DATES.map(([t,d,k])=>[day(d),t,k]),...(window.PLAYBOOK_DATA?.MOMENTS||[]).map(m=>[day(m.d),m.t])].filter(x=>x[0]&&daysTo(x[0])>=0).sort((a,b)=>a[0]-b[0]).slice(0,6);
+ const dates=[...DATES().map(([t,d,k])=>[day(d),t,k]),...Y.moments(Y.now()).map(m=>[day(m.d),m.t])].filter(x=>x[0]&&daysTo(x[0])>=0).sort((a,b)=>a[0]-b[0]).slice(0,6);
  const li=r=>{const n=needs(r);return `<li><div><h3>${esc(r.title)}</h3><p>${r.next?esc(r.next):'<span class="off">No next step yet</span>'}</p><details><summary>More</summary><p>How we will know it worked: ${esc(r.evidence||'not written yet')}</p>${r.asOf?`<p>Status is from ${nice(day(r.asOf))}.</p>`:''}${r.link?`<p><a href="${esc(r.link[1])}" target="_blank" rel="noopener">${esc(r.link[0])}</a></p>`:''}${planFor(r.title)?btn('Build a session on this','plan',`data-t="${esc(r.title)}"`):''}</details></div><p class="lead-name">${r.owner?esc(r.owner):'<span class="off">No lead yet</span>'}${r.due?`<br><strong>Due ${esc(r.due)}</strong>`:''}</p><p class="need">${n.length?'Needs '+esc(listed(n)):''}</p></li>`};
  main.innerHTML=`<div class="wrap track"><h1>${off?`${off} of ${open.length} projects are off track`:`${open.length} projects under way`}</h1>
  <p>From the project tracker as of ${trackerDate()}. Make changes in the Google Sheet.</p>
@@ -319,9 +313,134 @@ function toolClick(d){
  }
 }
 
+/* ---------- the year and the monthly kits ---------- */
+/* From the 20th on, "this month" is the next one, because the team works ahead. */
+function nowMonth(){const d=new Date();if(d.getDate()>=20)d.setDate(d.getDate()+12);const s=Y.iso(d);return {y:Y.startOf(s),id:MO.find(m=>m.m===d.getMonth()+1).id}}
+let kitYear=nowMonth().y,kitTab='plan',kitId='',kitTimer=null;
+const monthOf=id=>MO.find(m=>m.id===id),calYear=m=>m.m>=7?kitYear:kitYear+1;
+const TABS=[['plan','Plan'],['news','Newsletter'],['flyer','Flyer'],['posts','Social posts'],['sign','School sign'],['words','Announcement and letter'],['cert','Certificates']];
+const saved=(id,y=kitYear)=>st.kits?.[y]?.[id]||{};
+const place=()=>st.place||{};
+/* the built-in wording, as one flat list of fields */
+function base(id){const m=monthOf(id),n=m.news,k=KIT.K[id],o={};
+ if(n)Object.assign(o,{title:n.title,open:n.open,dlabel:n.data,d1:'',d2:'',d3:'',dnote:'',nt:n.need[0],nb:n.need[1],st:n.strat[0],sb:n.strat[1],know:n.know,practice:'',rt:n.rep[0],rb:n.rep[1],links:n.links.map(l=>l.join(' | ')).join('\n'),issue:''});
+ if(k)Object.assign(o,{h:k.h,hs:k.hs,b:k.b,bs:k.bs,say:k.say,letter:k.letter.join('\n\n'),p0:k.posts[0][0],c0:k.posts[0][1],p1:k.posts[1][0],c1:k.posts[1][1],p2:k.posts[2][0],c2:k.posts[2][1],s0:k.sign[0],s1:k.sign[1]});
+ return o}
+const kit=id=>({...base(id),...saved(id)});
+const art=id=>{const v=kit(id);return {photo:KIT.K[id].photo,icons:KIT.K[id].icons,h:v.h,hs:v.hs,b:v.b,bs:v.bs,posts:[[v.p0],[v.p1],[v.p2]],sign:[v.s0,v.s1],school:place().school||'',phone:place().phone||''}};
+function setKit(f,val){st.kits=st.kits||{};const y=st.kits[kitYear]=st.kits[kitYear]||{},o=y[kitId]=y[kitId]||{};if(val===base(kitId)[f])delete o[f];else o[f]=val;if(!Object.keys(o).length)delete y[kitId];save()}
+const hi=t=>esc(t).replace(/\[[^\]]+\]/g,m=>`<mark>${m.slice(1,-1)}</mark>`);
+const rich=t=>{let out='',ul=false;for(const l of String(t).split('\n')){const b=/^[-•] /.test(l);if(b!==ul){out+=b?'<ul>':'</ul>';ul=b}if(l.trim())out+=b?`<li>${hi(l.slice(2))}</li>`:`<p>${hi(l)}</p>`}return out+(ul?'</ul>':'')};
+const linkList=t=>String(t).split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(l=>l[0]&&/^https?:\/\//.test(l[1]||''));
+const inp=(k,l,v,rows,d='k')=>`<div class="f"><label for="v-${k}">${esc(l)}</label>${rows?`<textarea id="v-${k}" data-${d}k="${k}" rows="${rows}" maxlength="3000">${esc(v||'')}</textarea>`:`<input id="v-${k}" data-${d}k="${k}" maxlength="160" value="${esc(v||'')}">`}</div>`;
+
+function yearPage(sub){
+ if(sub==='dates')return datesPage();
+ const [id,tab]=sub.split('-');if(monthOf(id)){kitId=id;kitTab=TABS.some(t=>t[0]===tab)&&(monthOf(id).news||tab==='plan')?tab:'plan';return monthPage()}
+ const nm=nowMonth(),has=Y.has(kitYear),now=Y.now();
+ main.innerHTML=`<div class="wrap"><h1>The year</h1><p>Every month has one message and everything that goes with it. The wording is ready to reuse each year.</p>
+ <div class="chips" role="group" aria-label="School year">${[now,now+1].map(y=>`<button type="button" data-a="kyear" data-v="${y}" aria-pressed="${y===kitYear}">${Y.label(y)}</button>`).join('')}<a class="button" href="#year-dates">School year dates</a></div>
+ ${has?'':`<p class="notice">The ${Y.label(kitYear)} dates have not been added yet. The kits still work. <a href="#year-dates">Add the dates</a> to fill in breaks, reminders and CoP sessions.</p>`}
+ <ul class="year">${MO.map(m=>`<li><a href="#year-${m.id}"${m.id===nm.id&&kitYear===nm.y?' class="cur"':''}><h2>${m.name}</h2><strong>${esc(m.theme)}</strong>${KIT.K[m.id]?`<span>“${esc(kit(m.id).h)}”</span>`:'<span>Set up the new school year</span>'}${m.id===nm.id&&kitYear===nm.y?'<em>Work on this now</em>':Object.keys(saved(m.id)).length?'<em>Started</em>':''}</a></li>`).join('')}</ul>
+ ${M.public?`<h2>Team files</h2><p>The project tracker, team files and meeting notes stay in Google Drive. Sign in with your GRPS account to open them.</p><p class="acts"><a class="button" href="${M.drive}" target="_blank" rel="noopener">Open the team Drive</a><a class="button" href="${M.doc}" target="_blank" rel="noopener">Open the attendance master file</a></p>`:`<h2>Team projects</h2><p class="acts"><a class="button" href="#tracker">See the team’s projects</a></p>`}
+ <details><summary>What the work includes</summary>${strategies()}</details></div>`;
+}
+const kitHead=(m,h)=>`<p class="acts kb">${TABS.filter(t=>m.news||t[0]==='plan').map(([k,l])=>`<a href="#year-${m.id}${k==='plan'?'':'-'+k}"${k===kitTab?' aria-current="page"':''}>${l}</a>`).join('')}</p>${h?`<h2>${h}</h2>`:''}`;
+function monthPage(){
+ const m=monthOf(kitId),i=MO.indexOf(m),v=kit(kitId),pv=MO[i-1],nx=MO[i+1];
+ const P={
+ plan(){const pre=calYear(m)+'-'+String(m.m).padStart(2,'0'),ds=[...Y.cops(kitYear).map(c=>({d:c[1],t:c[0],k:c[2]})),...Y.moments(kitYear)].filter(x=>x.d.startsWith(pre)).sort((a,b)=>a.d<b.d?-1:1),s=m.session,t=TOPICS.find(t=>t.id===s[0]);
+  return `<p class="big">${esc(m.focus)}</p>${m.news?`<div class="prev">${[['flyer','Flyer'],['posts','Social posts'],['sign','School sign']].map(([k,l])=>`<a href="#year-${m.id}-${k}"><span class="cv" data-cv="${k}"></span>${l}</a>`).join('')}</div><p class="acts">${btn('Download the whole kit','kzip','','dark')}<a class="button" href="#year-${m.id}-news">Write the newsletter</a></p>`:''}
+  <div class="two"><section><h2>Use this month</h2><div class="line"><p><strong>Session: ${esc(t.name)}</strong><br>${s[2]} minutes for ${esc(AUDIENCES.find(a=>a.id===s[1]).name)}</p>${btn('Build it','ksession')}</div>
+  <div class="line"><p><strong>Message families</strong><br>${esc(window.PLAYBOOK_DATA.MSGS.find(x=>x.id===m.msg).t)}</p>${btn('Write it','tkmsg',`data-v="${m.msg}"`)}</div>${m.report?`<div class="line"><p><strong>Check the data</strong><br>${esc(m.report)}</p><a class="button" href="#tools-reports">Find it</a></div>`:''}</section>
+  <section><h2>Dates</h2>${ds.length?`<ul class="cal">${ds.map(x=>`<li><strong>${day(x.d).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</strong><div><h3>${esc(x.t)}</h3>${x.txt?`<p>${esc(x.txt)}</p>`:''}${x.k?btn('Build it','plan',`data-t="${x.k}"`,'link'):''}</div></li>`).join('')}</ul>`:Y.has(kitYear)?'<p>No dates this month.</p>':`<p>The ${Y.label(kitYear)} dates have not been added yet. <a href="#year-dates">Add them</a></p>`}</section></div>`},
+ news(){const prev=saved(m.id,kitYear-1),c=place().contacts||'';
+  return `<p>Write the issue here. Communications designs and sends it.</p>${Object.keys(prev).length&&!Object.keys(saved(m.id)).length?`<p class="notice">You wrote this issue last year. ${btn('Start from last year’s version','klast')}</p>`:''}
+  <div class="nw"><div class="nf">${inp('issue','Volume and issue',v.issue)}${inp('title','Headline',v.title)}${inp('open','Opening',v.open,7)}
+  <fieldset><legend>Attendance data</legend>${inp('dlabel','What the numbers cover',v.dlabel)}<div class="three">${inp('d1','K–5 %',v.d1)}${inp('d2','6–8 %',v.d2)}${inp('d3','9–12 %',v.d3)}</div>${inp('dnote','What the numbers mean',v.dnote,2)}</fieldset>
+  ${inp('nt','Need to know: heading',v.nt)}${inp('nb','Need to know',v.nb,6)}${inp('st','Strategy: heading',v.st)}${inp('sb','Strategy',v.sb,7)}${inp('know','Did you know?',v.know,3)}${inp('practice','Promising practice from a school',v.practice,4)}${inp('rt','Report',v.rt)}${inp('rb','What the report shows',v.rb,3)}${inp('links','Links, one per line: name | address',v.links,4)}${inp('contacts','Who to contact (kept for every issue)',c,4,'p')}</div>
+  <div class="np"><div class="acts">${btn('Download for Communications','kword','','dark')}${btn('Build matching slides','kslides')}</div><div id="need"></div><div class="nl" id="nl"></div></div></div>`},
+ flyer(){return `<div class="nw"><div class="nf">${inp('h','Headline in English',v.h)}${inp('hs','Headline in Spanish',v.hs)}${inp('b','Message in English',v.b,4)}${inp('bs','Message in Spanish',v.bs,4)}${inp('school','School name',place().school,0,'p')}${inp('phone','School phone',place().phone,0,'p')}<p class="small">Have a fluent reader check the Spanish before it goes home.</p></div><div class="np"><p class="acts">${btn('Download the flyer','kpic','data-w="flyer"','dark')}</p><span class="cv tall" data-cv="flyer"></span></div></div>`},
+ posts(){return `<ol class="posts">${[0,1,2].map(i=>`<li><span class="cv" data-cv="posts" data-i="${i}"></span>${inp('p'+i,'Words on the picture',v['p'+i])}${inp('c'+i,'Caption',v['c'+i],5)}<p class="acts">${btn('Copy the caption','kcap',`data-i="${i}"`)}${btn('Download the picture','kpic',`data-w="posts" data-i="${i}"`)}</p></li>`).join('')}</ol>`},
+ sign(){return `<ol class="posts s2">${[0,1].map(i=>`<li><span class="cv" data-cv="sign" data-i="${i}"></span>${inp('s'+i,i?'Second message':'First message',v['s'+i])}<p class="acts">${btn('Download the picture','kpic',`data-w="sign" data-i="${i}"`)}</p></li>`).join('')}</ol><p class="small">Use the pictures on hallway screens. For an outdoor sign, type in the words.</p>`},
+ words(){return `<div class="nf one">${inp('say','Morning announcement',v.say,4)}<p class="acts">${btn('Copy the announcement','kcopy','data-k="say"')}</p>${inp('letter','Letter to families from the principal',v.letter,14)}<p class="acts">${btn('Download the letter in Word','kletter','','dark')}${btn('Copy the letter','kcopy','data-k="letter"')}</p><p class="small">Ask for a district translation before you send the letter in other languages.</p></div>`},
+ cert(){return `<p>Print these and write in the name by hand. They celebrate good and improved attendance, not perfect attendance.</p><ol class="posts s2">${[['good','Great attendance'],['improved','Most improved']].map(([k,l])=>`<li><span class="cv" data-cv="cert" data-i="${k}"></span><h3>${l}</h3><p class="acts">${btn('Download','kpic',`data-w="cert" data-i="${k}"`)}</p></li>`).join('')}</ol>`}};
+ main.innerHTML=`<div class="wrap"><h1>${m.name}: ${esc(m.theme)}</h1><p class="mn">${pv?`<a href="#year-${pv.id}${kitTab==='plan'||!pv.news?'':'-'+kitTab}">${pv.name}</a>`:'<span></span>'}<a href="#year">All months, ${Y.label(kitYear)}</a>${nx?`<a href="#year-${nx.id}${kitTab==='plan'?'':'-'+kitTab}">${nx.name}</a>`:'<span></span>'}</p>${kitHead(m)}<div id="kp">${P[kitTab]()}</div>${Object.keys(saved(m.id)).length&&kitTab!=='plan'?`<p>${btn('Put back the original wording for '+m.name,'kreset','','link')}</p>`:''}</div>`;
+ if(kitTab==='news')paintNews();paintArt();
+}
+const make=(w,i)=>w==='flyer'?KIT.flyer(art(kitId)):w==='posts'?KIT.post(art(kitId),+i||0):w==='sign'?KIT.sign(art(kitId),+i||0):KIT.certificate(i||'good');
+let paintNo=0;async function paintArt(){const no=++paintNo;for(const el of $$('.cv')){try{const c=await make(el.dataset.cv,el.dataset.i);if(no!==paintNo)return;const w=el.dataset.cv,words=w==='flyer'?kit(kitId).h:w==='posts'?kit(kitId)['p'+(el.dataset.i||0)]:w==='sign'?kit(kitId)['s'+(el.dataset.i||0)]:'Certificate';c.setAttribute('role','img');c.setAttribute('aria-label',{flyer:'Flyer: ',posts:'Social post: ',sign:'School sign: ',cert:''}[w]+words);el.replaceChildren(c)}catch(e){el.textContent=e.message}}}
+const rate=x=>{const n=parseFloat(String(x).replace('%',''));return n>=0&&n<=100?n:null};
+const RATES=v=>[['K–5',rate(v.d1),'#005696'],['6–8',rate(v.d2),'#f57b20'],['9–12',rate(v.d3),'#fbb91c']].filter(r=>r[1]!=null);
+function gaps(v){const g=[];if(!v.issue)g.push('Volume and issue');if(!RATES(v).length)g.push('Attendance data');if(!v.practice)g.push('A promising practice from a school');if(!place().contacts)g.push('Who to contact');
+ for(const x of new Set([v.title,v.open,v.nb,v.sb,v.know,v.rb].join('\n').match(/\[[^\]]+\]/g)||[]))g.push(x.slice(1,-1).replace(/\.$/,''));return g}
+function paintNews(){
+ const v=kit(kitId),m=monthOf(kitId),r=RATES(v),g=gaps(v),L=linkList(v.links),sec=(k,h,b)=>b?`<div class="nr"></div><h3><span>${k}</span>${h?hi(h):''}</h3>${rich(b)}`:'';
+ $('#need').innerHTML=g.length?`<details class="notice" open><summary>${g.length} thing${g.length>1?'s':''} to add this year</summary><ul>${g.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:'<p class="notice ok">Everything is filled in. Check each link, then send it to Communications.</p>';
+ $('#nl').innerHTML=`<img src="assets/grps-logo.png" alt="Grand Rapids Public Schools" width="110" height="63"><img class="sb" src="assets/strive-banner.png" alt="Strive for Less Than 5 Days Absent"><p class="ni">${m.name} ${calYear(m)}${v.issue?'<br>'+esc(v.issue):''}</p><h2>${hi(v.title)}</h2>${rich(v.open)}
+ ${r.length?`<div class="nr"></div><h3><span>Attendance data: ${esc(v.dlabel)}</span></h3><p>Share of scholars chronically absent</p><div class="nb">${r.map(([l,n,c])=>`<div><b>${n}%</b><i style="height:${n*1.7}px;background:${c}"></i><span>${l}</span></div>`).join('')}</div>${rich(v.dnote)}`:''}
+ ${sec('Need to know: ',v.nt,v.nb)}${sec('Strategy: ',v.st,v.sb)}${sec('Did you know?','',v.know)}${sec('Promising practice','',v.practice)}${sec('Report: ',v.rt,v.rb)}
+ ${L.length?`<div class="nr"></div><h3><span>Resources</span></h3><ul>${L.map(([a,u])=>`<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(a)}</a></li>`).join('')}</ul>`:''}${sec('Who to contact','',place().contacts||'')}`;
+}
+const slot=t=>String(t).replace(/\|/g,'/');
+async function newsDoc(){
+ const v=kit(kitId),m=monthOf(kitId),r=RATES(v),g=gaps(v),b=[];
+ b.push(`${m.name} ${calYear(m)}${v.issue?', '+v.issue:''}`,'Draft text for GRPS Communications to design and send.','## '+v.title,v.open);
+ b.push('## Attendance data: '+v.dlabel,r.length?'Share of scholars chronically absent:\n|Grade band|Chronically absent|\n'+r.map(x=>`|${x[0]}|${x[1]}%|`).join('\n')+'\n'+(v.dnote||''):'[Add the numbers]');
+ for(const [h,t] of [['Need to know: '+v.nt,v.nb],['Strategy: '+v.st,v.sb],['Did you know?',v.know],['Promising practice',v.practice],['Report: '+v.rt,v.rb]])if(t)b.push('## '+h,t);
+ const L=linkList(v.links);if(L.length)b.push('## Links to include',...L.map(([a,u])=>'- '+a+': '+u));
+ if(place().contacts)b.push('## Who to contact',place().contacts);
+ if(g.length)b.push('## Still to add before this is sent',...g.map(x=>'- '+x));
+ return word('The Attendance Blueprint','GRPS Community & Student Affairs',b.join('\n'));
+}
+const letterDoc=()=>{const v=kit(kitId),p=place();return word('A message for families',monthOf(kitId).name+' '+calYear(monthOf(kitId)),'Dear families,\n'+v.letter+'\n\nSincerely,\n[Principal’s name]\n'+(p.school||'[School name]')+'\n'+(p.phone||'[School phone]'))};
+const wordsDoc=()=>{const v=kit(kitId),m=monthOf(kitId);return word(m.name+' kit: '+v.h,'Words to copy',['## Social posts',...[0,1,2].map(i=>`Post ${i+1}: ${v['p'+i]}\n${v['c'+i]} ${KIT.TAG}`),'## School sign','- '+v.s0,'- '+v.s1,'## Morning announcement',v.say,'## Flyer in English',v.h,v.b,'## Flyer in Spanish',v.hs,v.bs,'Have a fluent reader check the Spanish before it goes out.'].join('\n'))};
+const kitName=x=>monthOf(kitId).name+'_'+x;
+async function kitPic(w,i){const n={flyer:'Flyer',posts:'Social_Post_'+(+i+1),sign:'School_Sign_'+(+i+1),cert:'Certificate_'+(i==='improved'?'Most_Improved':'Great_Attendance')}[w];return give(await KIT.blob(await make(w,i)),(w==='cert'?n:kitName(n))+'.png')}
+async function kitZip(){const z=new O.Zip(),pic=async(n,w,i)=>z.set(n+'.png',await KIT.blob(await make(w,i)));
+ z.set('1_Newsletter_for_Communications.docx',await newsDoc());await pic('2_Flyer','flyer');for(const i of [0,1,2])await pic('3_Social_Post_'+(i+1),'posts',i);for(const i of [0,1])await pic('4_School_Sign_'+(i+1),'sign',i);
+ z.set('5_Words_to_Copy.docx',await wordsDoc());z.set('6_Letter_to_Families.docx',await letterDoc());await pic('7_Certificate_Great_Attendance','cert','good');await pic('7_Certificate_Most_Improved','cert','improved');
+ return give(z.write(),kitName('Attendance_Kit.zip'))}
+function newSession(title,ids){const slides=ids.filter(id=>slideById[id]).map(id=>({id,min:pickMin(id)})),s={key:'s'+Date.now(),title,topics:[],auds:['all'],min:total({slides}),cover:true,presenter:'Attendance Lead Team',slides};st.sessions.unshift(s);st.sessions=st.sessions.slice(0,20);st.open=s.key;at=0;undo=[];save();go('session')}
+/* dates for a school year */
+function datesPage(){
+ const v=Y.get(kitYear),off=v.closed||[],txt=v.guess?off:off;
+ main.innerHTML=`<div class="wrap"><h1>School year dates</h1><p>Enter these once a year, when the district calendar is approved. The reminders, school-day counts and CoP sessions fill in from them.</p>
+ <div class="chips" role="group" aria-label="School year">${[Y.now(),Y.now()+1].map(y=>`<button type="button" data-a="kyear" data-v="${y}" aria-pressed="${y===kitYear}">${Y.label(y)}</button>`).join('')}</div>
+ ${v.guess?'<p class="notice">These dates have not been entered yet. National holidays are filled in for you. Add the breaks and other days off.</p>':''}
+ <div class="tform">${[['first','First day of school',v.first],['last','Last day of school',v.last],...Y.COPS.map((c,i)=>['cop'+i,c,v.cops[i]])].map(([k,l,x])=>`<div class="f"><label for="y-${k}">${esc(l)}</label><input type="date" id="y-${k}" value="${esc(x||'')}"></div>`).join('')}
+ <fieldset class="f wide"><legend>Days with no school</legend><div class="acts"><div><label for="y-a">From</label><input type="date" id="y-a"></div><div><label for="y-b">To (leave blank for one day)</label><input type="date" id="y-b"></div>${btn('Add','dayadd')}</div><ul class="off" id="off">${offList(txt)}</ul></fieldset></div>
+ <p class="err" id="y-err" role="alert"></p><p class="acts">${btn('Save the dates','dayssave','','dark')}${Y.has(kitYear)?btn('Copy a link for the team','dayslink'):''}${v.own?btn('Undo my changes','daysreset'):''}</p><p class="small">Dates are saved in this browser. Send the link so teammates get the same dates.</p></div>`;
+}
+const runs=a=>{const o=[];for(const d of [...a].sort()){const l=o.at(-1);let gap=false;if(l){const n=new Date(l[1]+'T12:00:00');do n.setDate(n.getDate()+1);while(n.getDay()%6===0&&Y.iso(n)<d);gap=Y.iso(n)===d}if(gap)l[1]=d;else o.push([d,d])}return o};
+const offList=a=>runs(a).map(([x,y])=>`<li data-from="${x}" data-to="${y}">${nice(day(x))}${x===y?'':' to '+nice(day(y))} ${btn('Remove','dayrm',`data-v="${x}" aria-label="Remove ${nice(day(x))}"`,'link')}</li>`).join('');
+const offDays=()=>$$('#off li').flatMap(l=>span(l.dataset.from,l.dataset.to));
+function span(a,b){const o=[],d=new Date(a+'T12:00:00');for(let i=0;i<120&&Y.iso(d)<=b;i++){if(d.getDay()%6)o.push(Y.iso(d));d.setDate(d.getDate()+1)}return o}
+function takeLink(t){try{const {y,v}=Y.unpack(t);if(Y.set(y,v)){kitYear=y;say('The '+Y.label(y)+' dates are now in this browser.');return true}}catch{}say('That link did not have dates the toolkit could read.');return false}
+async function kitClick(d,b){
+ switch(d.a){
+ case 'kyear':kitYear=+d.v;draw();break;
+ case 'kzip':busy(b,kitZip);break;
+ case 'kword':busy(b,async()=>give(await newsDoc(),kitName('Attendance_Blueprint_Draft.docx')));break;
+ case 'kletter':busy(b,async()=>give(await letterDoc(),kitName('Letter_to_Families.docx')));break;
+ case 'kpic':busy(b,()=>kitPic(d.w,d.i));break;
+ case 'kcap':copyText(kit(kitId)['c'+d.i]+' '+KIT.TAG,'Caption copied.');break;
+ case 'kcopy':copyText(kit(kitId)[d.k],'Copied.');break;
+ case 'kslides':newSession(kit(kitId).title,[...monthOf(kitId).slides]);break;
+ case 'ksession':{const s=monthOf(kitId).session;openPlan({topics:[s[0]],auds:[s[1]],min:s[2]});break}
+ case 'klast':{const {d1,d2,d3,dnote,practice,issue,...keep}=saved(kitId,kitYear-1);st.kits[kitYear]={...(st.kits[kitYear]||{}),[kitId]:keep};save();draw();say('Last year’s wording is in. Add this year’s data and school story.');break}
+ case 'kreset':{const was=saved(kitId),y=kitYear,id=kitId;delete st.kits[y][id];save();draw();window.__put=()=>{st.kits[y][id]=was;save();draw();say('Restored.')};say('The original wording is back.',btn('Undo','putback','','link'));break}
+ case 'dayadd':{const a=$('#y-a').value,z=$('#y-b').value||a;if(!a||z<a){$('#y-err').textContent='Choose the first day off, then the last day.';break}$('#y-err').textContent='';$('#off').innerHTML=offList([...new Set([...offDays(),...span(a,z)])]);$('#y-a').value=$('#y-b').value='';$('#y-a').focus();break}
+ case 'dayrm':b.closest('li').remove();break;
+ case 'dayssave':{const g=k=>$('#y-'+k).value,ok=Y.set(kitYear,{first:g('first'),last:g('last'),closed:offDays(),cops:[0,1,2,3].map(i=>g('cop'+i))});if(!ok){$('#y-err').textContent='Enter a first and last day that fall in '+Y.label(kitYear)+'.';break}draw();say('Saved the '+Y.label(kitYear)+' dates.');break}
+ case 'dayslink':copyText(location.href.split('#')[0]+'#dates-'+Y.pack(kitYear),'Link copied. Send it to your team.');break;
+ case 'daysreset':Y.reset(kitYear);draw();say('Your changes were removed.');break;
+ }
+}
+
 /* ---------- files ---------- */
 let dl=null;try{window.toolkitSaver?.then(x=>dl=x).catch(()=>{})}catch{}
-const MIME={csv:'text/csv;charset=utf-8',ics:'text/calendar;charset=utf-8',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',zip:'application/zip'};
+const MIME={png:'image/png',csv:'text/csv;charset=utf-8',ics:'text/calendar;charset=utf-8',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',zip:'application/zip'};
 async function give(data,name){const ext=name.split('.').pop();if(dl){try{await dl.save({filename:name,data:new Blob([data],{type:MIME[ext]})})}catch(e){if(e.code==='declined')return say('Download canceled.');throw Error('This view could not save the file. Open the toolkit in a browser and try again.')}}else O.download(data,name,MIME[ext]);say(name+' is ready.')}
 const cell=t=>String(t).replace(/\|/g,'/').replace(/\s*\n\s*/g,' ');
 const audName=s=>listed(chosen(AUDIENCES,s.auds||[]).map(a=>a.name))||'staff';
@@ -381,7 +500,7 @@ function draw(){
  const [r,...x]=(location.hash.slice(1)||'home').split('-'),sub=x.join('-');
  if(r==='master')secView=secById[sub]?sub:'';
  const keep=document.activeElement?.id;
- ({home,master,session:sessionPage,tracker:trackerPage,tools:toolsPage,slides:slidesPage}[r]||home)(sub);
+ ({home,master,session:sessionPage,tracker:trackerPage,tools:toolsPage,slides:slidesPage,year:yearPage,newsletter:()=>{const n=nowMonth();kitYear=n.y;location.replace('#year-'+(monthOf(n.id).news?n.id:'aug')+'-news')},dates:s=>{takeLink(location.hash.slice(7));location.replace('#year-dates')}}[r]||home)(sub);
  if(mode==='edit'&&dlg.open)editor();
  $$('header nav a').forEach(a=>a.hash==='#'+r?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  if(keep&&document.getElementById(keep))document.getElementById(keep).focus({preventScroll:true});
@@ -393,6 +512,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b){if(!e.target.closest('.menu'))$$('.menu[open]').forEach(m=>m.open=false);if(e.target===dlg)dlg.close();return}
  const d=b.dataset,s=session();
  if(/^tk/.test(d.a)&&d.a!=='tkword')return toolClick(d);
+ if(/^(k[a-z]+|day)/.test(d.a))return kitClick(d,b);
  switch(d.a){
  case 'choose':choose(d.k,d.v);break;
  case 'edit':at=+d.i;stageTab=d.t||'';editor();break;
@@ -444,7 +564,7 @@ document.addEventListener('change',e=>{const t=e.target;
  else if(t.id==='s-title')change(o=>{o.title=t.value.replace(/\s+/g,' ').trim()||'Attendance session'});
  else if(t.id==='e-title')change(o=>{const x=o.slides[at],v=t.value.trim();if(!v||(!x.own&&[slideById[x.id].title,SD.design(clone(slideById[x.id])).title].includes(v))){if(!x.own)delete x.title}else x.title=v});
 });
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='q'){query=t.value;drawRead()}else if(t.id==='sq'){slideQuery=t.value;drawGrid()}else if(t.dataset.tk&&t.dataset.full===undefined&&t.type!=='date'){setTool(toolAt,t.dataset.tk,t.value);$('#tout').innerHTML=toolOut()}else if(t.matches('#dlg [data-f],#dlg [data-w],#dlg [data-xl],#dlg [data-xv]'))applyEdits();else if(t.id==='e-note'){session().slides[at].note=t.value;save()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='q'){query=t.value;drawRead()}else if(t.id==='sq'){slideQuery=t.value;drawGrid()}else if(t.dataset.kk||t.dataset.pk){if(t.dataset.kk)setKit(t.dataset.kk,t.value);else{st.place={...place(),[t.dataset.pk]:t.value};save()}if(kitTab==='news')paintNews();else{clearTimeout(kitTimer);kitTimer=setTimeout(paintArt,250)}}else if(t.dataset.tk&&t.dataset.full===undefined&&t.type!=='date'){setTool(toolAt,t.dataset.tk,t.value);$('#tout').innerHTML=toolOut()}else if(t.matches('#dlg [data-f],#dlg [data-w],#dlg [data-xl],#dlg [data-xv]'))applyEdits();else if(t.id==='e-note'){session().slides[at].note=t.value;save()}});
 document.addEventListener('keydown',e=>{if(!stage.open)return;if([' ','Enter','ArrowRight','ArrowDown','PageDown'].includes(e.key)&&!(e.target.dataset?.a==='unpresent'&&[' ','Enter'].includes(e.key))){e.preventDefault();advance(1)}else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){e.preventDefault();advance(-1)}});
 stage.addEventListener('click',e=>{if(!e.target.closest('button'))advance(1)});stage.addEventListener('close',()=>{if(document.fullscreenElement)document.exitFullscreen()});
 dlg.addEventListener('close',()=>{mode='';clearInterval(step);if(location.hash==='#session')draw()});
