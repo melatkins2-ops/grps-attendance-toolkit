@@ -111,6 +111,22 @@ function home(){
 }
 function tray(){const p=st.pick,s=compose(p),n=p.topics.length,el=$('#tray');if(el)el.innerHTML=`<p>${n===1?esc(TOPICS.find(t=>t.id===p.topics[0]).label):n+' topics'}, ${p.min} minutes: ${s.slides.length} slides, a facilitator guide and a handout</p><div>${btn('Download it all','quick','','ghost')}${btn('Show my slides','start','','dark')}</div>`}
 
+/* ---------- start here ---------- */
+const JOBS=[['Lead a session or staff meeting','Pick a topic, who it is for and how long you have. You get slides, a guide and a handout.','home','Build a session'],
+ ['Run our attendance team meeting','Use the 55-minute agenda and four questions about your data.','tools-talk','Lead a data conversation'],
+ ['Reach a family','Copy a message in English or Spanish, or print a one-page handout.','tools-messages','Write a message'],
+ ['Help a scholar who keeps missing school','Ask why first, then match a support and set the review dates.','tools-interview','Find the root cause'],
+ ['Find the right Synergy report','Search by question or report code.','tools-reports','Find a report'],
+ ['Get ready for this month','Flyer, social posts, sign, announcement and newsletter wording.','year','Open the year']];
+function start(sub){
+ main.innerHTML=`<div class="wrap begin"><h1>Start here</h1>${searchBox()}<div id="read"></div>
+ <h2>What do you need to do?</h2><ul class="jobs">${JOBS.map(([t,d,h,l])=>`<li><div><h3>${t}</h3><p>${d}</p></div><a class="button" href="#${h}">${l}</a></li>`).join('')}</ul>
+ <h2>Your first session in three steps</h2><ol class="three"><li><h3>Choose</h3><p>On the home page, choose a topic, an audience and the minutes.</p></li><li><h3>Make it yours</h3><p>Choose <strong>Show my slides</strong>. Reorder them, add more, and use <strong>Change the data</strong> to enter your school’s numbers.</p></li><li><h3>Take it with you</h3><p>Choose <strong>Download it all</strong> for the PowerPoint, facilitator guide and handout.</p></li></ol>
+ <h2>Good to know</h2><ul class="know"><li>Your work saves in this browser on this device. Download anything you want to keep or share.</li><li>Numbers marked as examples are not district results. Enter your own.</li><li>Never enter a scholar’s name or information here. Keep it in approved district systems.</li></ul>
+ <h2 id="b-help" tabindex="-1">Get help or report a problem</h2><p>Is something wrong, missing or hard to find? Call <a class="tel" href="tel:+16168192000">616-819-2000</a> and ask for Community &amp; Student Affairs. Tell us the page you were on and what you needed.</p></div>`;
+ drawRead();if(sub==='help'){const h=$('#b-help');setTimeout(()=>{h.scrollIntoView();h.focus({preventScroll:true})})}
+}
+
 /* ---------- all slides ---------- */
 let showSec='all',slideQuery='';
 const picked=()=>(st.picked=(st.picked||[]).filter(id=>slideById[id]));
@@ -126,7 +142,7 @@ function slidesPage(){
  drawGrid();
 }
 function drawGrid(){
- const w=slideQuery.toLowerCase().split(/\s+/).filter(Boolean),hit=s=>{const x=[nameOf(s),s.title,...(s.bullets||[]),kindOf(s)].join(' ').toLowerCase();return w.every(q=>x.includes(q))};
+ const F=window.FIND.make(slideQuery),r=F.pick(D.slides,s=>[nameOf(s),s.title,...(s.bullets||[]),kindOf(s)].join(' '),s=>nameOf(s)),ok=new Set(r.exact.length?r.exact:r.near),hit=s=>F.empty||ok.has(s);
  const g=(showSec==='picked'?[['picked','My picks',picked().map(id=>slideById[id])]]:slideGroups().filter(x=>showSec==='all'||x[0]===showSec)).map(([id,l,a])=>[id,l,a.filter(hit)]).filter(x=>x[2].length);
  $('#grid').innerHTML=g.length?g.map(([,l,a])=>`<section><h2>${esc(l)}</h2><ul class="pickers">${a.map(s=>`<li><button type="button" class="pk" data-a="pick" data-id="${s.id}" aria-label="${esc(nameOf(s))}">${thumb(s)}<b aria-hidden="true"></b><span>${esc(nameOf(s))}</span></button>${btn('View larger','peek',`data-id="${s.id}" aria-label="View ${esc(nameOf(s))} larger"`,'link')}</li>`).join('')}</ul></section>`).join(''):`<p class="none">${showSec==='picked'&&!picked().length?'You have not picked any slides yet.':'No slides match. Try one word, or choose All.'}</p>`;
  paintPicks();
@@ -168,15 +184,16 @@ const secTiles=()=>`<div class="tiles">${M.sections.map(s=>`<a class="tile" href
 function drawRead(){
  const box=$('#read'),q=query.trim().toLowerCase();
  if(q.length>1){
-  const words=q.split(/\s+/),hit=t=>{t=t.toLowerCase();return words.every(w=>t.includes(w))};
-  const bl=M.sections.filter(s=>s.id!=='library').flatMap(s=>s.blocks.map(b=>({s,b,t:plain(JSON.stringify(b.items)+' '+b.title)}))).filter(x=>hit(x.t));
-  const sl=D.slides.filter(s=>homeOf[s.id]&&hit(s.title+' '+s.bullets.join(' '))),fi=D.sources.filter(s=>hit(s.title+' '+s.description)),tl=TL.find(words);
-  box.innerHTML=`<h2 class="res">Results for “${esc(query.trim())}”</h2>${!bl.length&&!sl.length&&!fi.length&&!tl.length?'<p>Nothing matches. Try one word, such as “tardy” or “transportation”.</p>':''}
-  ${bl.length?`<h3>In the master file</h3><ul class="toc">${bl.map(x=>`<li><a href="#master-${x.s.id}" data-a="jump" data-b="${x.b.id}">${esc(x.b.title||x.s.title)}</a> <span>${esc(x.s.title)}</span></li>`).join('')}</ul>`:''}
+  const F=window.FIND.make(q),R={bl:F.pick(M.sections.filter(s=>s.id!=='library').flatMap(s=>s.blocks.map(b=>({s,b,t:plain(JSON.stringify(b.items)+' '+b.title+' '+s.title)}))),x=>x.t,x=>x.b.title||x.s.title),
+   sl:F.pick(D.slides.filter(s=>homeOf[s.id]),s=>nameOf(s)+' '+s.title+' '+s.bullets.join(' '),s=>nameOf(s)),fi:F.pick(D.sources,s=>s.title+' '+s.description,s=>s.title),tl:TL.find(q)};
+  const exact=Object.values(R).some(r=>r.exact.length),[bl,sl,fi,tl]=['bl','sl','fi','tl'].map(k=>exact?R[k].exact:R[k].near);
+  box.innerHTML=`<h2 class="res">Results for “${esc(query.trim())}”</h2>${!bl.length&&!sl.length&&!fi.length&&!tl.length?'<p>Nothing matches yet. Try another word, or <a href="#start">start with what you need to do</a>.</p>':exact?'':'<p>Nothing has every word, so these are the closest.</p>'}
   ${tl.length?`<h3>Tools</h3><ul class="toc">${tl.map(x=>`<li><a href="#tools-${x.id}">${esc(x.name)}</a> <span>${esc(x.sub)}</span></li>`).join('')}</ul>`:''}
+  ${bl.length?`<h3>In the master file</h3><ul class="toc">${bl.map(x=>`<li><a href="#master-${x.s.id}" data-a="jump" data-b="${x.b.id}">${esc(x.b.title||x.s.title)}</a> <span>${esc(x.s.title)}</span></li>`).join('')}</ul>`:''}
   ${sl.length?`<h3>Slides (${sl.length})</h3><ul class="cards">${sl.slice(0,12).map(card).join('')}</ul>${sl.length>12?'<p>Showing the first 12. Add a word to narrow it.</p>':''}`:''}
   ${fi.length?`<h3>Files and links (${fi.length})</h3>${fileList(fi.slice(0,30))}`:''}`;return;
  }
+ if($('.begin')){box.innerHTML='';return}
  const s=secById[secView];if(!s){box.innerHTML=secTiles();return}
  box.innerHTML=s.blocks.map(b=>{const ids=MAP[s.id]?.[b.id]||[];
   return `<section id="b-${b.id}">${b.title?`<h2>${esc(b.title)}</h2>`:''}${items(b)}${ids.length?`<h3>Slides for this part</h3><ul class="cards">${ids.map(id=>card(slideById[id])).join('')}</ul>`:''}</section>`}).join('')
@@ -506,13 +523,13 @@ function draw(){
  const [r,...x]=(location.hash.slice(1)||'home').split('-'),sub=x.join('-');
  if(r==='master')secView=secById[sub]?sub:'';
  const keep=document.activeElement?.id;
- ({home,master,session:sessionPage,tracker:trackerPage,tools:toolsPage,slides:slidesPage,year:yearPage,newsletter:()=>{const n=nowMonth();kitYear=n.y;location.replace('#year-'+(monthOf(n.id).news?n.id:'aug')+'-news')},dates:s=>{takeLink(location.hash.slice(7));location.replace('#year-dates')}}[r]||home)(sub);
+ ({home,start,master,session:sessionPage,tracker:trackerPage,tools:toolsPage,slides:slidesPage,year:yearPage,newsletter:()=>{const n=nowMonth();kitYear=n.y;location.replace('#year-'+(monthOf(n.id).news?n.id:'aug')+'-news')},dates:s=>{takeLink(location.hash.slice(7));location.replace('#year-dates')}}[r]||home)(sub);
  if(mode==='edit'&&dlg.open)editor();
  $$('header nav a').forEach(a=>a.hash==='#'+r?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  if(keep&&document.getElementById(keep))document.getElementById(keep).focus({preventScroll:true});
 }
 let jumpTo=null;
-addEventListener('hashchange',()=>{if(dlg.open)dlg.close();if(location.hash.startsWith('#master'))query='';draw();const el=jumpTo&&document.getElementById('b-'+jumpTo);jumpTo=null;if(el)el.scrollIntoView();else scrollTo(0,0);main.focus({preventScroll:true})});
+addEventListener('hashchange',()=>{if(dlg.open)dlg.close();if(/^#(master|start)/.test(location.hash))query='';draw();const el=jumpTo&&document.getElementById('b-'+jumpTo);jumpTo=null;if(el)el.scrollIntoView();else scrollTo(0,0);main.focus({preventScroll:true})});
 async function busy(b,fn){const t=b.textContent;b.disabled=true;b.textContent='Preparing…';try{await fn()}catch(e){say(e.message||'That file could not be made. Try again.')}b.disabled=false;b.textContent=t}
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b){if(!e.target.closest('.menu'))$$('.menu[open]').forEach(m=>m.open=false);if(e.target===dlg)dlg.close();return}
