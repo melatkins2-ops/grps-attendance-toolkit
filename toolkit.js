@@ -1,7 +1,7 @@
 /* GRPS Attendance Toolkit: home, master file, sessions and tracker. No build step. */
 (()=>{
 'use strict';
-const D=window.HUB_DATA,M=window.MASTER,{MAP,TOPICS,AUDIENCES,PLANS,plain}=window.RECIPES,Y=window.YEAR,MO=window.MONTHS,KIT=window.KIT,DATES=()=>Y.cops(Y.now()),SD=window.SlideDesign,O=window.OfficeKit;
+const D=window.HUB_DATA,M=window.MASTER,{MAP,TOPICS,AUDIENCES,PLANS,plain}=window.RECIPES,Y=window.YEAR,MO=window.MONTHS,KIT=window.KIT,DATES=()=>Y.cops(Y.now()),SD=window.SlideDesign,O=window.OfficeKit,NU=window.NUMBERS;
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],main=$('#main'),dlg=$('#dlg');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -17,7 +17,7 @@ const slideById=Object.fromEntries(D.slides.map(s=>[s.id,s]));
 const secById=Object.fromEntries(M.sections.map(s=>[s.id,s]));
 const homeOf={};for(const [sec,blocks] of Object.entries(MAP))for(const [b,ids] of Object.entries(blocks))for(const id of ids)homeOf[id]={sec,b};
 const blockLinks=(sec,b)=>(secById[sec]?.blocks.find(x=>x.id===b)?.items||[]).filter(i=>i.k==='links').flatMap(i=>i.links);
-const kindOf=s=>s.studioKind==='quiz'?'Knowledge check':s.studioKind==='case'?'Practice case':s.table?'From the master file':'Slide';
+const kindOf=s=>s.research?'Research':s.studioKind==='quiz'?'Knowledge check':s.studioKind==='case'?'Practice case':s.table?'From the master file':'Slide';
 
 /* ---------- saved state ---------- */
 const KEY='grps-attendance-toolkit-2027';
@@ -99,7 +99,7 @@ const tilePic=(key,photo)=>M.public?`<span class="mini" aria-hidden="true" inert
 function home(){
  const p=st.pick,on=(k,v)=>`data-a="choose" data-k="${k}" data-v="${v}" aria-pressed="${k==='min'?p.min===+v:p[k].includes(v)}"`,cop=TOPICS.filter(t=>/^cop/.test(t.id));
  const soon=DATES().map(([title,d,k])=>({title,k,d:day(d)})).filter(t=>daysTo(t.d)>=0);
- main.innerHTML=`<div class="wrap"><h1>Build an attendance session</h1><p class="now"><strong>${esc(MO.find(m=>m.id===nowMonth().id).name)}: ${esc(MO.find(m=>m.id===nowMonth().id).theme)}</strong> <a href="#year-${nowMonth().id}">Open this month’s kit</a></p><div class="top"><h2>Topics</h2><p>Choose one or more.</p><a class="button" href="#slides">See all slides</a></div>
+ main.innerHTML=`<div class="wrap"><h1>Build an attendance session</h1><p class="now"><strong>${esc(MO.find(m=>m.id===nowMonth().id).name)}: ${esc(MO.find(m=>m.id===nowMonth().id).theme)}</strong> <a href="#year-${nowMonth().id}">Open this month’s kit</a></p><div class="top"><h2>Topics</h2><p>Choose one or more.</p><a class="button" href="#numbers">Our numbers</a><a class="button" href="#slides">See all slides</a></div>
  <div class="tiles">${TOPICS.filter(t=>!/^cop/.test(t.id)).map(t=>`<button type="button" class="tile" ${on('topics',t.id)}>${tilePic(t.id,t.photo)}${TICK}<span>${esc(t.label)}</span></button>`).join('')}
  <div class="tile duo"><strong>Community of Practice sessions</strong><div>${cop.map(t=>`<button type="button" ${on('topics',t.id)}>${esc(t.label)}</button>`).join('')}</div></div></div>
  <div class="asks"><section><h2>Audience</h2><div class="chips">${AUDIENCES.map(a=>`<button type="button" ${on('auds',a.id)}>${esc(a.name[0].toUpperCase()+a.name.slice(1))}</button>`).join('')}</div></section>
@@ -118,15 +118,35 @@ const JOBS=[['Lead a session or staff meeting','Pick a topic, who it is for and 
  ['Help a scholar who keeps missing school','Ask why first, then match a support and set the review dates.','tools-interview','Find the root cause'],
  ['Work on high school attendance','A data dive, a scholar focus group guide, a credit plan and a poster.','tools-high','Open high school tools'],
  ['Find the right Synergy report','Search by question or report code.','tools-reports','Find a report'],
+ ['Enter our latest numbers','Type your rates once and every matching chart uses them.','numbers','Open Our numbers'],
  ['Get ready for this month','Flyer, social posts, sign, announcement and newsletter wording.','year','Open the year']];
 function start(sub){
  main.innerHTML=`<div class="wrap begin"><h1>Start here</h1>${searchBox()}<div id="read"></div>
  <h2>What do you need to do?</h2><ul class="jobs">${JOBS.map(([t,d,h,l])=>`<li><div><h3>${t}</h3><p>${d}</p></div><a class="button" href="#${h}">${l}</a></li>`).join('')}</ul>
- <h2>Your first session in three steps</h2><ol class="three"><li><h3>Choose</h3><p>On the home page, choose a topic, an audience and the minutes.</p></li><li><h3>Make it yours</h3><p>Choose <strong>Show my slides</strong>. Reorder them, add more, and use <strong>Change the data</strong> to enter your school’s numbers.</p></li><li><h3>Take it with you</h3><p>Choose <strong>Download it all</strong> for the PowerPoint, facilitator guide and handout.</p></li></ol>
+ <h2>Your first session in three steps</h2><ol class="three"><li><h3>Choose</h3><p>On the home page, choose a topic, an audience and the minutes.</p></li><li><h3>Make it yours</h3><p>Choose <strong>Show my slides</strong>. Reorder them, add more, and choose <strong>Edit this slide</strong> to change the words or figures.</p></li><li><h3>Take it with you</h3><p>Choose <strong>Download it all</strong> for the PowerPoint, facilitator guide and handout.</p></li></ol>
  <h2>Good to know</h2><ul class="know"><li>Your work saves in this browser on this device. Download anything you want to keep or share.</li><li>Numbers marked as examples are not district results. Enter your own.</li><li>Never enter a scholar’s name or information here. Keep it in approved district systems.</li></ul>
  <h2 id="b-help" tabindex="-1">Get help or report a problem</h2><p>Is something wrong, missing or hard to find? Call <a class="tel" href="tel:+16168192000">616-819-2000</a> and ask for Community &amp; Student Affairs. Tell us the page you were on and what you needed.</p></div>`;
  drawRead();if(sub==='help'){const h=$('#b-help');setTimeout(()=>{h.scrollIntoView();h.focus({preventScroll:true})})}
 }
+
+/* ---------- our numbers ---------- */
+const FIG={k5:'K–5 (%)',middle:'Grades 6–8 (%)',high:'Grades 9–12 (%)'};
+const numPics=g=>g.on.map(id=>`<li>${thumb(slideById[id])}</li>`).join('');
+const numTop=()=>`${NU.own()?btn('Copy a link for the team','numlink','','dark')+btn('Go back to the built-in numbers','numreset'):''}`;
+function numbersPage(){
+ main.innerHTML=`<div class="wrap nums"><h1>Our numbers</h1><p class="lead">Type your latest rates once. Every matching slide uses them, in new sessions and in the ones you have open.</p><p class="acts" id="n-top">${numTop()}</p>
+ ${NU.GROUPS.map(g=>{const v=NU.get(g),inp=(k,l,o='')=>`<div><label for="n-${g.id}-${k}">${esc(l)}</label><input id="n-${g.id}-${k}" data-n="${k}" ${o} value="${esc(v[k]??'')}"></div>`;
+  return `<section data-g="${g.id}"><form autocomplete="off" onsubmit="return false"><h2>${esc(g.t)}</h2>${g.tip?`<p class="small">${esc(g.tip)}</p>`:''}<div class="figs">${g.f.map(k=>{const f=NU.field(g,k);return inp(k,g.names?.[k]||FIG[k]||f.label,`type="number" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.step}"`)}).join('')}${(g.labels||[]).map((l,i)=>inp('l'+i,l,'maxlength="30"')).join('')}</div>${g.period?inp('context','School and time period','maxlength="44"'):''}${g.nosrc?'':inp('src','Source and date','maxlength="80" placeholder="For example, District DATT, January 22"')}<p class="err" role="alert"></p><p class="own">${numOwn(g)}</p></form><ul class="pics">${numPics(g)}</ul></section>`}).join('')}
+ <h2>Good to know</h2><ul class="know"><li>Use rates and counts only. Never enter a scholar’s name.</li><li>Your numbers save in this browser. Send teammates the link and they get the same ones.</li><li>If you changed the data on one slide by hand, that slide keeps its own numbers. Open it and choose <strong>Restore the original slide</strong> to use these.</li><li>Slides marked Research keep the study’s figures.</li></ul></div>`;
+}
+const numOwn=g=>NU.own(g.id)?`Using your numbers. ${NU.stale(g.id).length?`<strong>Update ${listed(NU.stale(g.id))} too.</strong> `:''}${btn('Use the built-in ones','numundo',`data-g="${g.id}" aria-label="Use the built-in numbers for ${esc(g.t)}"`,'link')}`:'Using the built-in numbers.';
+function numInput(sec){
+ const g=NU.byId[sec.dataset.g],err=$('.err',sec);
+ try{const ok=NU.set(g.id,Object.fromEntries($$('[data-n]',sec).map(i=>[i.dataset.n,i.value])));err.textContent=ok?'':'This browser is not saving your numbers. Copy the link to keep them.'}catch(e){err.textContent=e.message+' The slide still shows the last numbers that worked.';return}
+ for(const x of NU.GROUPS)if(x.on.some(id=>g.on.includes(id)))$(`[data-g="${x.id}"] .pics`).innerHTML=numPics(x);
+ $('.own',sec).innerHTML=numOwn(g);$('#n-top').innerHTML=numTop();
+}
+function loadNumbers(t){try{const {n,was}=NU.unpack(t);window.__put=()=>{NU.put(was);draw();say('Your earlier numbers are back.')};say('The team’s numbers are now on your slides.',Object.keys(was).length?btn('Undo','putback','','link'):'')}catch{say('That link did not have numbers the toolkit could read.')}}
 
 /* ---------- all slides ---------- */
 let showSec='all',slideQuery='';
@@ -212,13 +232,13 @@ function sessionPage(){
  main.innerHTML=`<div class="sbar"><div class="sname"><label class="sr" for="s-title">Session name</label><textarea id="s-title" rows="1" maxlength="90">${esc(s.title)}</textarea><p>${s.slides.length} slides, ${t} of ${s.min} minutes planned${t!==s.min&&s.slides.length?' '+btn('Fit to '+s.min+' minutes','fit','','link'):''}${undo.length?' '+btn('Undo','undo','','link'):''}</p></div>
  <div class="acts">${btn('Present','present','','ghost')}<details class="menu"><summary>One file</summary><div>${btn('PowerPoint slides','dl','data-w="ppt"')}${btn('Facilitator guide','dl','data-w="guide"')}${btn('Participant handout','dl','data-w="hand"')}</div></details><details class="menu"><summary>All sessions</summary><div>${st.sessions.map(o=>`<span class="row">${btn(esc(o.title),'open',`data-k="${o.key}"`+(o===s?' aria-current="true"':''))}${btn('Delete','drop',`data-k="${o.key}" aria-label="Delete ${esc(o.title)}"`,'link')}</span>`).join('')}<a href="#home">Build a new one</a></div></details>${btn('Download it all','dl','data-w="zip"','dark')}</div></div>
  <div class="wrap"><label class="check"><input type="checkbox" id="reveal"${s.reveal===false?'':' checked'}> Reveal answers and points one click at a time in PowerPoint</label>
- <ol class="board"><li class="cov"><div class="th">${thumb(coverFor(s))}</div><p>Opening slide</p></li>${s.slides.map((y,i)=>{const g=full(y);return `<li draggable="true" data-i="${i}">${btn(thumb(g),'edit',`data-i="${i}" aria-label="Edit slide ${i+1}, ${esc(nameOf(g))}"`,'th')}<div><p>${i+1}. ${esc(nameOf(g))}${hasData(g,y)?btn('Change the data','edit',`data-i="${i}" data-t="data" aria-label="Change the data on slide ${i+1}"`,'link'):''}</p><label><span class="sr">Minutes for ${esc(g.title)}</span><input type="number" id="m-${i}" class="min" data-i="${i}" min="1" max="60" value="${+y.min||1}"> min</label></div></li>`}).join('')}<li class="plus">${btn('<span aria-hidden="true">+</span>Add slides','more')}</li></ol></div>`;
+ <ol class="board"><li class="cov"><div class="th">${thumb(coverFor(s))}</div><p>Opening slide</p></li>${s.slides.map((y,i)=>{const g=full(y);return `<li draggable="true" data-i="${i}">${btn(thumb(g),'edit',`data-i="${i}" aria-label="Open slide ${i+1}, ${esc(nameOf(g))}"`,'th')}<div><p>${i+1}. ${esc(nameOf(g))}<span class="does">${g.research?'<em>Research</em>':''}${hasData(g,y)?btn('Change the data','edit',`data-i="${i}" data-t="data" aria-label="Change the data on slide ${i+1}"`,'link'):''}${btn('Edit this slide','edit',`data-i="${i}" data-t="edit" aria-label="Edit slide ${i+1}"`,'link')}</span></p><label><span class="sr">Minutes for ${esc(g.title)}</span><input type="number" id="m-${i}" class="min" data-i="${i}" min="1" max="60" value="${+y.min||1}"> min</label></div></li>`}).join('')}<li class="plus">${btn('<span aria-hidden="true">+</span>Add slides','more')}</li></ol></div>`;
 }
 /* One slide, large, with everything you can change about it. */
 function editor(){
  const s=session(),x=s?.slides[at];if(!x){dlg.close();return}const f=full(x),n=SD.design(f).builds;touched=false;if(stageTab==='data'&&!hasData(f,x)||!stageTab)stageTab=hasData(f,x)?'data':'edit';
  dlg.innerHTML=`<div class="dhead"><h2 id="dlg-title">Slide ${at+1} of ${s.slides.length}</h2><div>${btn('Previous','go','data-d="-1"'+(at?'':' disabled'))}${btn('Next','go','data-d="1"'+(at<s.slides.length-1?'':' disabled'))}${btn('Done','close','','dark')}</div></div>
- <div class="ed"><div><div class="show" id="show">${SD.preview(f,srcById,true)}</div><div class="tools">${n?btn('Play the clicks','play'):''}${btn('Move earlier','mv','data-d="-1"'+(at?'':' disabled'))}${btn('Move later','mv','data-d="1"'+(at<s.slides.length-1?'':' disabled'))}${btn('Remove','rm')}</div>${homeOf[x.id]?`<p><a href="#master-${homeOf[x.id].sec}" data-a="jump" data-b="${homeOf[x.id].b}">See where this comes from in the master file</a></p>`:''}</div>
+ <div class="ed"><div><div class="show" id="show">${SD.preview(f,srcById,true)}</div><div class="tools">${n?btn('Play the clicks','play'):''}${btn('Move earlier','mv','data-d="-1"'+(at?'':' disabled'))}${btn('Move later','mv','data-d="1"'+(at<s.slides.length-1?'':' disabled'))}${btn('Remove','rm')}</div>${secById[homeOf[x.id]?.sec]?`<p><a href="#master-${homeOf[x.id].sec}" data-a="jump" data-b="${homeOf[x.id].b}">See where this comes from in the master file</a></p>`:''}</div>
  <div><div class="tabs" role="tablist">${[...(hasData(f,x)?[['data','Data']]:[]),['edit','Words'],['notes','Notes'],['files','Files']].map(([k,l])=>`<button type="button" role="tab" data-a="tab" data-k="${k}" aria-selected="${stageTab===k}">${l}</button>`).join('')}</div><div role="tabpanel">${panel(f,x)}</div></div></div>`;
  mode='edit';if(!dlg.open)dlg.showModal();
 }
@@ -252,9 +272,10 @@ function applyEdits(){
  }catch(e){if(err)err.textContent=e.message}
 }
 function panel(f,x){
- if(stageTab==='data')return dataPanel(f)+restore(x);
+ if(stageTab==='data')return dataPanel(f)+(NU.slides(x.id).length?'<p class="small">This changes one slide. To change every slide that uses these figures, go to <a href="#numbers">Our numbers</a>.</p>':'')+restore(x);
  if(stageTab==='files'){const fs=f.refs.map(i=>srcById[i]).filter(Boolean),h=homeOf[x.id],seen=new Set(fs.map(s=>urlKey(s.url)));const more=h?blockLinks(h.sec,h.b).filter(([,u])=>!seen.has(urlKey(u))):[];
   return `${fs.length?fileList(fs):''}${more.length?`<h3>Also in this part of the master file</h3><ul class="files">${more.map(([t,u])=>`<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('')}</ul>`:''}${fs.length||more.length?'':'<p>No files are linked to this slide.</p>'}`}
+ if(stageTab==='edit'&&f.research&&!x.bullets)return `<label for="e-title">Slide title</label><input id="e-title" maxlength="110" value="${esc(SD.design(f).title)}"><p class="notice">These figures come from a published study, so they stay as written. The study is under <strong>Files</strong>. You can add your own points under <strong>Notes</strong>, or remove the slide.</p>${restore(x)}`;
  if(stageTab==='edit'){const bars=SD.content(f,true).a==='bars',ws=x.bullets?[]:SD.wordFields(f).filter(w=>!(bars&&hasData(f,x)&&/^(rows|src)\b/.test(w.path))),orig=(p)=>p.split('.').reduce((q,k)=>q?.[k],SD.content(f,true).o)??'';
   return `<label for="e-title">Slide title</label><input id="e-title" maxlength="110" value="${esc(SD.design(f).title)}">
   ${ws.length?`<div class="words">${ws.map((w,i)=>`<label for="w-${i}">${esc(w.label)}</label>${w.long?`<textarea id="w-${i}" rows="2"`:`<input id="w-${i}"`} data-w="${w.path}" data-o="${esc(orig(w.path))}" maxlength="260"${w.long?`>${esc(w.value)}</textarea>`:` value="${esc(w.value)}">`}`).join('')}</div>`:''}<p class="err" id="fig-err" role="alert"></p>
@@ -524,7 +545,7 @@ function draw(){
  const [r,...x]=(location.hash.slice(1)||'home').split('-'),sub=x.join('-');
  if(r==='master')secView=secById[sub]?sub:'';
  const keep=document.activeElement?.id;
- ({home,start,master,session:sessionPage,tracker:trackerPage,tools:toolsPage,slides:slidesPage,year:yearPage,newsletter:()=>{const n=nowMonth();kitYear=n.y;location.replace('#year-'+(monthOf(n.id).news?n.id:'aug')+'-news')},dates:s=>{takeLink(location.hash.slice(7));location.replace('#year-dates')}}[r]||home)(sub);
+ ({home,start,numbers:numbersPage,load:()=>{loadNumbers(location.hash.slice(6));location.replace('#numbers')},master,session:sessionPage,tracker:trackerPage,tools:toolsPage,slides:slidesPage,year:yearPage,newsletter:()=>{const n=nowMonth();kitYear=n.y;location.replace('#year-'+(monthOf(n.id).news?n.id:'aug')+'-news')},dates:s=>{takeLink(location.hash.slice(7));location.replace('#year-dates')}}[r]||home)(sub);
  if(mode==='edit'&&dlg.open)editor();
  $$('header nav a').forEach(a=>a.hash==='#'+r?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  if(keep&&document.getElementById(keep))document.getElementById(keep).focus({preventScroll:true});
@@ -548,6 +569,9 @@ document.addEventListener('click',e=>{
  case 'quick':busy(b,()=>download(compose(st.pick),'zip'));break;
  case 'plan':{const q=planFor(d.t);if(q)openPlan(q)}say('Built from the tracker. Change anything you like.');break;
  case 'peek':peek(d.id);break;
+ case 'numlink':copyText(location.href.split('#')[0]+'#load-'+NU.pack(),'Link copied. Send it to your team.');break;
+ case 'numundo':{const y=scrollY;NU.reset(d.g);draw();scrollTo(0,y);say('Back to the built-in numbers.');break}
+ case 'numreset':{const was=JSON.parse(localStorage.getItem('grps-attendance-numbers')||'{}');NU.reset();draw();window.__put=()=>{NU.put(was);draw();say('Restored.')};say('Every slide is back to the built-in numbers.',btn('Undo','putback','','link'));break}
  case 'pick':togglePick(d.id);if(d.close)dlg.close();break;
  case 'showsec':showSec=d.v;$$('.secs button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawGrid();break;
  case 'unpick':{const was=picked();st.picked=[];save();drawGrid();window.__put=()=>{st.picked=was;save();draw();say('Restored.')};say('Cleared your picks.',btn('Undo','putback','','link'));break}
@@ -589,7 +613,7 @@ document.addEventListener('change',e=>{const t=e.target;
  else if(t.id==='s-title')change(o=>{o.title=t.value.replace(/\s+/g,' ').trim()||'Attendance session'});
  else if(t.id==='e-title')change(o=>{const x=o.slides[at],v=t.value.trim();if(!v||(!x.own&&[slideById[x.id].title,SD.design(clone(slideById[x.id])).title].includes(v))){if(!x.own)delete x.title}else x.title=v});
 });
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='q'){query=t.value;drawRead()}else if(t.id==='sq'){slideQuery=t.value;drawGrid()}else if(t.dataset.kk||t.dataset.pk){if(t.dataset.kk)setKit(t.dataset.kk,t.value);else{st.place={...place(),[t.dataset.pk]:t.value};save()}if(kitTab==='news')paintNews();else{clearTimeout(kitTimer);kitTimer=setTimeout(paintArt,250)}}else if(t.dataset.tk&&t.dataset.full===undefined&&t.type!=='date'){setTool(toolAt,t.dataset.tk,t.value);$('#tout').innerHTML=toolOut()}else if(t.matches('#dlg [data-f],#dlg [data-w],#dlg [data-xl],#dlg [data-xv]'))applyEdits();else if(t.id==='e-note'){session().slides[at].note=t.value;save()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.n!==undefined&&t.closest('[data-g]'))numInput(t.closest('[data-g]'));else if(t.id==='q'){query=t.value;drawRead()}else if(t.id==='sq'){slideQuery=t.value;drawGrid()}else if(t.dataset.kk||t.dataset.pk){if(t.dataset.kk)setKit(t.dataset.kk,t.value);else{st.place={...place(),[t.dataset.pk]:t.value};save()}if(kitTab==='news')paintNews();else{clearTimeout(kitTimer);kitTimer=setTimeout(paintArt,250)}}else if(t.dataset.tk&&t.dataset.full===undefined&&t.type!=='date'){setTool(toolAt,t.dataset.tk,t.value);$('#tout').innerHTML=toolOut()}else if(t.matches('#dlg [data-f],#dlg [data-w],#dlg [data-xl],#dlg [data-xv]'))applyEdits();else if(t.id==='e-note'){session().slides[at].note=t.value;save()}});
 document.addEventListener('keydown',e=>{if(!stage.open)return;if([' ','Enter','ArrowRight','ArrowDown','PageDown'].includes(e.key)&&!(e.target.dataset?.a==='unpresent'&&[' ','Enter'].includes(e.key))){e.preventDefault();advance(1)}else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){e.preventDefault();advance(-1)}});
 stage.addEventListener('click',e=>{if(!e.target.closest('button'))advance(1)});stage.addEventListener('close',()=>{if(document.fullscreenElement)document.exitFullscreen()});
 dlg.addEventListener('close',()=>{mode='';clearInterval(step);if(location.hash==='#session')draw()});

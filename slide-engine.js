@@ -21,6 +21,7 @@ const schemas={
  'category-movement':[percent('startS','First review: satisfactory (%)',70),percent('startR','First review: at risk (%)',15),percent('startM','First review: moderate chronic (%)',10),percent('startV','First review: severe chronic (%)',5),percent('endS','Later review: satisfactory (%)',55),percent('endR','Later review: at risk (%)',20),percent('endM','Later review: moderate chronic (%)',15),percent('endV','Later review: severe chronic (%)',10)],
  'discipline-attendance':[percent('groupA','Chronic absence: no prior suspension (%)',20),percent('groupB','Chronic absence: one or more prior suspensions (%)',45)],
  'academics-attendance':[percent('groupA','Chronic absence: meets benchmark (%)',18),percent('groupB','Chronic absence: below benchmark (%)',40)],
+ 'definition':[integer('enrolled','School days in the year',180,10,365)],
  'tiers':[integer('enrolled','Enrolled school days',180,1,365)],
  'data':[percent('last','Last year at same point (%)',null,true),percent('current','This year at same point (%)',null,true),percent('k5','K–5 (%)',30),percent('middle','Grades 6–8 (%)',40),percent('high','Grades 9–12 (%)',50),words('context','Grade-band data context (school / period)','example figures',44),integer('scholarMin','Scholars to investigate (minimum)',3,1,30),integer('scholarMax','Scholars to investigate (maximum)',5,1,30)],
  'recognition':[integer('consistent','Consistent window: days attended',10,0,10),integer('earlier','Earlier window: days attended',6,0,10),integer('recent','Recent window: days attended',9,0,10)],
@@ -28,7 +29,9 @@ const schemas={
  'example':[integer('baseEnrolled','Baseline enrolled days',40,1,365),integer('baseAbsent','Baseline days absent',6,0,365),integer('nextEnrolled','Follow-up enrolled days',20,1,365),integer('nextAbsent','Follow-up days absent',1,0,365),integer('planned','Planned check-ins',20,1,365),integer('completed','Completed check-ins',18,0,365)]
 };
 const dataFields=s=>schemas[kind(s)]||[];
-const dataDefaults=s=>Object.fromEntries(dataFields(s).map(f=>[f.key,f.value]));
+/* figures from the Our numbers page, by slide */
+let team={};const setTeam=t=>{team=t||{}};
+const dataDefaults=s=>({...Object.fromEntries(dataFields(s).map(f=>[f.key,f.value])),...team[kind(s)]?.values});
 function dataValues(s){return {...dataDefaults(s),...(s.dataValues||{})}}
 const customData=s=>dataFields(s).some(f=>dataValues(s)[f.key]!==f.value)||!!s.extraRows?.length||!!dataFields(s).length&&Object.keys(s.wording||{}).some(k=>/^(rows|cats|series)\./.test(k));
 const dec=(n)=>Number(n.toFixed(1)).toString();
@@ -41,10 +44,11 @@ function validateData(s,raw){
    const n=Number(a);if(!Number.isFinite(n)||n<f.min||n>f.max||(f.step===1&&!Number.isInteger(n)))throw Error(f.label+' must be '+(f.step===1?'a whole number ':'')+'from '+f.min+' to '+f.max+'.');v[f.key]=f.step===1?n:Math.round(n*10)/10;
  }
  const id=kind(s);
- if((id==='baseline'||id==='equity')&&!s.extraRows?.some(r=>r[1]!=null)&&!dataFields(s).some(f=>f.type==='number'&&v[f.key]!=null))throw Error('Enter at least one rate.');
+ if(['baseline','equity','hs-grades','hs-ontrack'].includes(id)&&!s.extraRows?.some(r=>r[1]!=null)&&!dataFields(s).some(f=>f.type==='number'&&v[f.key]!=null))throw Error('Enter at least one rate.');
  if(id==='category-movement'&&(Math.abs([v.startS,v.startR,v.startM,v.startV].reduce((a,b)=>a+b,0)-100)>0.001||Math.abs([v.endS,v.endR,v.endM,v.endV].reduce((a,b)=>a+b,0)-100)>0.001))throw Error('The four categories must add up to 100% for each review.');
  if(id==='data'&&((v.last==null)!==(v.current==null)))throw Error('Enter both same-point comparison rates, or leave both blank.');
  if(id==='data'&&v.scholarMin>v.scholarMax)throw Error('The minimum number of scholars cannot exceed the maximum.');
+ if(id==='hs-one-class'&&v.missed>v.meets)throw Error('Classes missed cannot be more than the times the class meets.');
  if(id==='scenario'&&v.absent>v.enrolled)throw Error('Absent days cannot exceed enrolled days.');
  if(id==='partner-access-map'&&supportRows(v).some(r=>r[2]>r[1]))throw Error('Confirmed connections cannot exceed requests in any category.');
  if(id==='example'&&(v.baseAbsent>v.baseEnrolled||v.nextAbsent>v.nextEnrolled||v.completed>v.planned))throw Error('Absences and completed check-ins cannot exceed their respective totals.');
@@ -61,7 +65,7 @@ function notesFor(s){
  if(!customData(s))return id==='tiers'?(original().find(x=>x.id==='tiers')?.bullets||s.bullets):s.bullets||[];
  const summary=dataFields(s).filter(f=>v[f.key]!=null).map(f=>f.label+': '+v[f.key]).concat((s.extraRows||[]).filter(r=>r[1]!=null).map(r=>r[0]+': '+r[1]+'%')).join('; ');
  const context=id==='category-movement'?'Compare consistent cohorts and dates. Category shares sum to 100%. Chronic absence includes both moderate and severe categories. Aggregate movement does not establish individual scholar movement.':id==='discipline-attendance'||id==='academics-attendance'?'Compare verified aggregate rates, check definitions and denominators, and triangulate with other evidence. Association is not causation.':id==='tiers'?'Use actual enrolled days and the established 5%, 10%, and 20% thresholds. This is a whole-day illustration.':id==='data'?'Compare rates at the same point in time, explore patterns by grade band, and use secure scholar-level data to investigate barriers.':id==='recognition'?'Recognize good and improving attendance without pressuring ill scholars to attend.':id==='example'?'Review delivery and both recent and cumulative absence rates.':id==='scenario'?'Illustrative case: consider transportation and connection barriers.':id==='equity'?'Investigate system barriers. Groups may overlap; protect subgroup privacy.':'Use the team-entered values for discussion. Confirm the source and reporting period.';
- return ['Team-entered figures (not verified district statistics): '+summary,context];
+ return ['Team-entered figures'+(!s.dataValues&&team[id]?.src?' from '+team[id].src:' (not verified district statistics)')+': '+summary,context];
 }
 
 
@@ -139,7 +143,8 @@ function quizOrder(s){
  return {choices:order.map(i=>choices[i]),answer:String.fromCharCode(65+target),explanation:q[3]};
 }
 function facilitatorFor(s){
- if(s.facilitator)return s.facilitator;
+ const own=customData(s),mark=own&&'Discuss the team-entered figures. Confirm the source, reporting period and who is counted.';
+ if(s.facilitator)return s.dated&&own?[s.facilitator[0],mark]:s.facilitator;
  const c=canonical(s);if(!c)return ['Discuss the specific content on this slide.','Ask participants to explain the evidence and identify a practical next step.'];
  if(customData(s))return ['Discuss the team-entered figures. Confirm the source, reporting period and denominator; do not treat the values as verified district data.','Ask participants what the figures suggest, what they cannot establish, and what evidence or follow-up is required.'];
  if(c.studioKind==='quiz'){
@@ -189,7 +194,7 @@ const titleLayout=title=>fitText(title, title.length>56?34:40,12.12,.91,true);
 
 /* ---------- drawing: the GRPS Presentation Template 2024, one layout per kind of slide ---------- */
 Object.assign(C,{ink:'22313D',blue:'005596',navy:'003D67',pale:'EAF2F8',tint:'BFD6E8',mid:'6FA8D3',soft:'53626E',line:'C5D3DD',gold:'F2B31B',rust:'B4500B'});
-const PHOTO={lockers:[1200,705,.6,.5],playground:[1200,972,.6,.4],hug:[1200,742,.5,.35],orange:[1000,1141,.5,.42],computer:[1100,708,.7,.5],tiger:[1100,713,.3,.4],clipboard:[1100,702,.3,.4],two:[1200,823,.38,.45],glasses:[800,995,.5,.4],move:[800,1181,.5,.35],talk:[1200,800,.35,.35],orrery:[1200,800,.5,.45]};
+const PHOTO={lockers:[1200,705,.6,.5],playground:[1200,972,.6,.4],hug:[1200,742,.5,.35],orange:[1000,1141,.5,.42],computer:[1100,708,.7,.5],tiger:[1100,713,.3,.4],clipboard:[1100,702,.3,.4],two:[1200,823,.38,.45],glasses:[800,995,.5,.4],move:[800,1181,.5,.35],talk:[1200,800,.35,.35],orrery:[1200,800,.5,.45],teen:[900,1029,.5,.3],teens:[1500,713,.6,.5]};
 const on=f=>[C.navy,C.blue,C.ink].includes(f)?C.white:C.ink;
 /* The body of a slide sits inside the ends of the template's orange and gold rules, above its footer. */
 const L=.148,R=13.185,TOP=1.74,END=6.26,NOTE=5.72;
@@ -277,7 +282,7 @@ const LOOK={
  'baseline':v=>{const r=[['K–5',v.k5,'k5'],['Grades 6–8',v.middle,'middle'],['Grades 9–12',v.high,'high']],g=gap(r);return ['bars',{t:g.top?'Chronic absence is highest in '+(g.top==='Grades 9–12'?'high school':g.top==='Grades 6–8'?'middle school':'K–5'):'Chronic absence by grade band',big:num(g.gap),text:'percentage points between the highest and lowest grade bands',rows:[...r,['District',v.district,'district','ref']],note:v.context+'.',src:''}]},
  'equity':v=>['bars',{t:'Who is missing the most school?',big:v.lunch!=null&&v.otherLunch!=null?num(Math.abs(v.lunch-v.otherLunch)):num(gap([['',v.lunch],['',v.otherLunch],['',v.african],['',v.multi]]).gap),text:v.lunch!=null&&v.otherLunch!=null?'percentage points between scholars with and without free or reduced lunch':'percentage points between the highest and lowest groups',rows:[['Free or reduced lunch',v.lunch,'lunch'],['Without free or reduced lunch',v.otherLunch,'otherLunch'],['African American',v.african,'african'],['Two or more ethnic backgrounds',v.multi,'multi']],note:v.context+'. Groups overlap. Look for system barriers, not blame.',src:''}],
  'equity-questions':()=>['cols',{t:'Whose attendance needs a closer look?',items:[['search','Look','Which groups miss more school than others?'],['users','Listen','What do scholars and families say gets in the way?'],['route','Check access','Who can reach rides, health care and learning support?'],['shield-check','Protect','Keep small groups private']],note:'Look for system barriers, not blame.'}],
- 'definition':()=>['days',{t:'What is chronic absence?',big:'10%',text:'of enrolled days missed, for any reason. In a 180-day year, that is 18 days.',n:180,k:18,note:'Our campaign goal: fewer than 5 days all year.'}],
+ 'definition':v=>['days',{t:'What is chronic absence?',big:'10%',text:'of enrolled days missed, for any reason. In a '+v.enrolled+'-day year, that is '+Math.ceil(v.enrolled*.1)+' days.',n:v.enrolled,k:Math.ceil(v.enrolled*.1),note:'Our campaign goal: fewer than 5 days all year.'}],
  'tiers':v=>{const n=v.enrolled,a=Math.ceil(n*.05),b=Math.ceil(n*.1),c=Math.ceil(n*.2),r=(x,y)=>x>=y?String(x):x+'–'+y;return ['cols',{t:'Which category is it?',items:[['='+r(0,a-1),'Satisfactory','days, under 5%. Keep it strong.'],['='+r(a,b-1),'At risk','days, 5% to under 10%. Reach out early.'],['='+r(b,c-1),'Moderate','days, 10% to under 20%. Match a support.'],['='+c+'+','Severe','days, 20% or more. Coordinate a plan.']],note:'Days absent out of '+n+' enrolled days. Use each scholar’s actual enrolled days.'}]},
  'conditions':()=>['cols',{t:'What makes scholars want to be here?',items:[['shield-check','Safety','Physical and emotional safety'],['users','Belonging','Connection and support from adults and peers'],['book-open','Challenge','Engaging, relevant learning'],['heart','Well-being','For scholars and the adults who serve them']]}],
  'responsibility':()=>['pyramid',{t:'Attendance belongs to all of us',items:[['All school staff','Prevention and positive schoolwide conditions'],['Building attendance team','Targeted support matched to the barrier'],['FSS and attendance team','Coordinated, individualized support']],note:'The tier describes the support, not the scholar.'}],
@@ -331,7 +336,7 @@ const LOOK={
  'pb-learn-tier1-first':()=>['grid',{t:'Tier 1 first: six practices',items:[['smile','Positive conditions','Safe, welcoming, engaging'],['award','Recognition','Good and improved attendance'],['megaphone','Engagement','A steady “every day counts” message'],['trending-up','Data','Monthly, by grade and group'],['phone','Early contact','Personal, after absences'],['wrench','Shared fixes','A program for a shared barrier']]}],
  'pb-learn-action-intervention':()=>['vs',{left:['Action','mail','An attendance letter','Something we did'],right:['Intervention','route','A ride plan with a backup','Changes the reason the scholar is absent'],note:'Ask: does this address why the scholar is missing school?'}],
  'pb-learn-data':()=>['photo',{t:'An average can hide a lot',photo:'computer',alt:'A scholar working at a computer',items:['Count scholars at 10% or more, not only the average','Compare grades, buildings and groups with the school rate','Pair the numbers with scholar and family voice']}],
- 'pb-learn-same-day':()=>['quote',{lab:'Same-day contact',t:'“We missed you today. Is everything OK?”',photo:'orrery',alt:'A smiling high school scholar with a solar system model',items:['Contact families the same day','Write down the reason they give','Teachers call after several absences']}],
+ 'pb-learn-same-day':()=>['quote',{lab:'Same-day contact',t:'“We missed you today. Is everything OK?”',photo:'orrery',alt:'Scholars building a robot with their teacher',items:['Contact families the same day','Write down the reason they give','Teachers call after several absences']}],
  'pb-learn-root-cause':()=>['quote',{lab:'Finding the root cause',t:'A pattern tells you when. People tell you why.',photo:'two',alt:'Two GRPS scholars working together',items:['Ask the scholar','Ask the family','Then choose the support']}],
  'pb-learn-did-it-work':()=>['steps',{t:'Day 10, 20 and 30: ask three questions',items:[['Was it delivered?','If not, fix delivery first'],['Did the barrier move?','If not, revisit the root cause'],['What is the rate now?','If better, continue, then fade']]}],
  'pb-learn-team':()=>['cols',{t:'Who is on the attendance team?',items:[['key-round','Principal','Leads and protects the time'],['hand-heart','Family Support','Essential, not the whole team'],['pencil','Teacher','Sees scholars every day'],['clipboard-list','Secretary','Keeps the data right'],['handshake','KSSN','Where there is one']],note:'Counselors, social workers, nurses and partners join when a plan needs them.'}],
@@ -355,7 +360,8 @@ const ownTitle=(s,c)=>c&&s.title&&s.title!==c.title;
 function content(s,raw=false){
  const [a,spec]=plan(s),c=canonical(s),custom=!s.cover&&customData(s),o=structuredClone(spec);
  o.t=ownTitle(s,c)||!spec.t?String(s.title||'').replace(/\s*[–-]\s*knowledge check$/i,''):spec.t;
- if(custom){o.src='';if(/^Fictional/.test(o.note||''))o.note=o.note.replace(/^Fictional (figures|school|counts|windows of 10 days)\.?/,'Team-entered figures.');if(a==='bars'&&!/^Team-entered/.test(o.note||''))o.note=((o.note||'')+' Team-entered figures.').trim();if(o.text)o.text=o.text.replace(/ ?This is a fictional scholar\./,' Team-entered example.')}
+ if(custom){o.src='';o.note=o.note&&o.note.replace(/^Example figures\. Enter your own\.\s*/,'');if(/^Fictional/.test(o.note||''))o.note=o.note.replace(/^Fictional (figures|school|counts|windows of 10 days)\.?/,'Team-entered figures.');if(a==='bars'&&!/^Team-entered/.test(o.note||''))o.note=((o.note||'')+' Team-entered figures.').trim();if(o.text)o.text=o.text.replace(/ ?This is a fictional scholar\./,' Team-entered example.')}
+ const tm=!s.dataValues&&team[kind(s)];if(tm&&a==='bars'){if(tm.labels){tm.labels.forEach((l,i)=>{if(l&&o.rows[i])o.rows[i][0]=l});if(!ownTitle(s,c)&&/20\d\d/.test(o.t))o.t='Our attendance goal'}if(tm.src){o.src='Source: '+tm.src+'.';o.note=(o.note||'').replace(/ ?Team-entered figures\./,'')}}
  if(!raw){for(const [path,val] of Object.entries(s.wording||{})){const k=path.split('.');let q=o;while(k.length>1&&q)q=q[k.shift()];if(q&&(typeof q[k[0]]==='string'||k[0]==='src'))q[k[0]]=val}
   if(a==='bars'&&s.extraRows)o.rows.push(...s.extraRows.map(r=>[...r]));
   // Renamed or added grade bands change the headline and the large number too.
@@ -400,5 +406,5 @@ function preview(s,sourceById,interactive=false,upTo=null){
 // Browser font differences: shrink a text box only when its real width does not fit.
 function fitPreviewText(root=document){for(const el of root.querySelectorAll('.preview-slide [data-fit-text]')){const slide=el.closest('.preview-slide');if(!slide.clientWidth||el.dataset.fitAt===String(slide.clientWidth))continue;el.dataset.fitAt=slide.clientWidth;const span=el.firstElementChild,base=el.dataset.base||(el.dataset.base=el.style.fontSize);el.style.fontSize=base;const r=Math.min(1,el.clientWidth/Math.max(1,span.scrollWidth),el.clientHeight/Math.max(1,span.scrollHeight));if(r<.985)el.style.fontSize=parseFloat(base)*Math.max(.6,r*.985)+'cqw'}}
 if(typeof document!=='undefined'){let q=0;const run=()=>{q=0;fitPreviewText()},soon=()=>{if(!q)q=requestAnimationFrame(run)};const start=()=>{new MutationObserver(soon).observe(document.body,{childList:true,subtree:true});addEventListener('resize',soon);soon();document.fonts?.ready.then(()=>{document.querySelectorAll('[data-fit-at]').forEach(e=>delete e.dataset.fitAt);soon()})};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',start,{once:true}):start()}
-globalThis.SlideDesign={bold:true,schemas,design,preview,titleLayout,fitText,colors:C,W,H,kind,dataFields,dataValues,dataDefaults,customData,validateData,withData,notesFor,facilitatorFor,quizOrder,LOOK,content,wordFields,chartBox};
+globalThis.SlideDesign={bold:true,schemas,setTeam,design,preview,titleLayout,fitText,colors:C,W,H,kind,dataFields,dataValues,dataDefaults,customData,validateData,withData,notesFor,facilitatorFor,quizOrder,LOOK,content,wordFields,chartBox};
 })();

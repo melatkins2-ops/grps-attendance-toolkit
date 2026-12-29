@@ -127,3 +127,9 @@ dialog{border:0;border-radius:6px;padding:22px clamp(16px,2.4vw,32px) 30px;width
 .duo{grid-column:1/-1;display:flex;align-items:center;gap:20px;padding:8px 8px 8px 16px;overflow:visible}.duo>strong{flex:none}.duo>div{flex:1;gap:8px}.duo button,.duo button+button{border:1px solid var(--line);border-radius:4px;font-size:16px}
 @media(max-width:700px){.duo{display:block;padding:12px}.duo>div{margin-top:8px}}
 .hand.one li{max-width:270px}.hand.one img{max-width:100%;height:auto}
+/* our numbers */
+.does{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center;margin-top:4px}.does em{font-style:normal;font-weight:700;font-size:14px;color:var(--rust)}
+.top .button+.button{margin-left:0}
+.nums section{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px 44px;padding:26px 0;border-top:1px solid var(--line)}.nums section h2{margin:0 0 8px}.nums .figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin-bottom:12px}.nums form>div:not(.figs){margin-bottom:12px}.nums input{width:100%}.nums .figs>div{display:flex;flex-direction:column;justify-content:flex-end}
+.pics{list-style:none;margin:0;padding:0;display:grid;gap:16px;align-content:start}.pics li{border:1px solid var(--line);border-radius:4px;overflow:hidden}.pics li+li{max-width:62%}.nums .own{margin:0;color:var(--soft)}
+@media(max-width:800px){.nums section{grid-template-columns:1fr}.pics li+li{max-width:none}}
