@@ -324,10 +324,10 @@ const place=()=>st.place||{};
 /* the built-in wording, as one flat list of fields */
 function base(id){const m=monthOf(id),n=m.news,k=KIT.K[id],o={};
  if(n)Object.assign(o,{title:n.title,open:n.open,dlabel:n.data,d1:'',d2:'',d3:'',dnote:'',nt:n.need[0],nb:n.need[1],st:n.strat[0],sb:n.strat[1],know:n.know,practice:'',rt:n.rep[0],rb:n.rep[1],links:n.links.map(l=>l.join(' | ')).join('\n'),issue:''});
- if(k)Object.assign(o,{h:k.h,hs:k.hs,b:k.b,bs:k.bs,say:k.say,letter:k.letter.join('\n\n'),p0:k.posts[0][0],c0:k.posts[0][1],p1:k.posts[1][0],c1:k.posts[1][1],p2:k.posts[2][0],c2:k.posts[2][1],s0:k.sign[0],s1:k.sign[1]});
+ if(k)Object.assign(o,{h:k.h,hs:k.hs,b:k.b,bs:k.bs,say:k.say,letter:k.letter.join('\n\n'),p0:k.posts[0][0],c0:k.posts[0][1],p1:k.posts[1][0],c1:k.posts[1][1],p2:k.posts[2][0],c2:k.posts[2][1],s0:k.sign[0],s1:k.sign[1],photo:k.photo,f0:k.more[0],f1:k.more[1],f2:k.more[2]});
  return o}
-const kit=id=>({...base(id),...saved(id)});
-const art=id=>{const v=kit(id);return {photo:KIT.K[id].photo,icons:KIT.K[id].icons,h:v.h,hs:v.hs,b:v.b,bs:v.bs,posts:[[v.p0],[v.p1],[v.p2]],sign:[v.s0,v.s1],school:place().school||'',phone:place().phone||''}};
+const kit=id=>{const b=base(id),v={...b,...saved(id)};if(!KIT.mine.url)for(const k of ['photo','f0','f1','f2'])if(v[k]==='own')v[k]=b[k];return v};
+const art=id=>{const v=kit(id);return {photo:v.photo,pics:[v.f0,v.f1,v.f2],icons:KIT.K[id].icons,h:v.h,hs:v.hs,b:v.b,bs:v.bs,posts:[[v.p0],[v.p1],[v.p2]],sign:[v.s0,v.s1],school:place().school||'',phone:place().phone||''}};
 function setKit(f,val){st.kits=st.kits||{};const y=st.kits[kitYear]=st.kits[kitYear]||{},o=y[kitId]=y[kitId]||{};if(val===base(kitId)[f])delete o[f];else o[f]=val;if(!Object.keys(o).length)delete y[kitId];save()}
 const hi=t=>esc(t).replace(/\[[^\]]+\]/g,m=>`<mark>${m.slice(1,-1)}</mark>`);
 const rich=t=>{let out='',ul=false;for(const l of String(t).split('\n')){const b=/^[-•] /.test(l);if(b!==ul){out+=b?'<ul>':'</ul>';ul=b}if(l.trim())out+=b?`<li>${hi(l.slice(2))}</li>`:`<p>${hi(l)}</p>`}return out+(ul?'</ul>':'')};
@@ -345,6 +345,7 @@ function yearPage(sub){
  ${M.public?`<h2>Team files</h2><p>The project tracker, team files and meeting notes stay in Google Drive. Sign in with your GRPS account to open them.</p><p class="acts"><a class="button" href="${M.drive}" target="_blank" rel="noopener">Open the team Drive</a><a class="button" href="${M.doc}" target="_blank" rel="noopener">Open the attendance master file</a></p>`:`<h2>Team projects</h2><p class="acts"><a class="button" href="#tracker">See the team’s projects</a></p>`}
  <details><summary>What the work includes</summary>${strategies()}</details></div>`;
 }
+const picker=(k,v)=>`<details class="pk2"><summary>${v?'Change the photo':'Add a photo'}</summary><div class="phs">${[...KIT.PHOTOS,...(KIT.mine.url?[['own','Your photo']]:[])].map(([n,l])=>`<button type="button" data-a="kphoto" data-k="${k}" data-v="${n}" aria-pressed="${n===v}" aria-label="${esc(l)}"><img src="${n==='own'?KIT.mine.url:'assets/kit/'+n+'.jpg'}" alt="" loading="lazy"></button>`).join('')}</div><p class="acts">${btn('No photo','kphoto',`data-k="${k}" data-v=""`)}<label class="button up">Use my own photo<input type="file" accept="image/*" data-up="${k}"></label></p><p class="small">Your own photo stays on this computer and is not saved. Use only photos with a signed release.</p></details>`;
 const kitHead=(m,h)=>`<p class="acts kb">${TABS.filter(t=>m.news||t[0]==='plan').map(([k,l])=>`<a href="#year-${m.id}${k==='plan'?'':'-'+k}"${k===kitTab?' aria-current="page"':''}>${l}</a>`).join('')}</p>${h?`<h2>${h}</h2>`:''}`;
 function monthPage(){
  const m=monthOf(kitId),i=MO.indexOf(m),v=kit(kitId),pv=MO[i-1],nx=MO[i+1];
@@ -352,7 +353,7 @@ function monthPage(){
  plan(){const pre=calYear(m)+'-'+String(m.m).padStart(2,'0'),ds=[...Y.cops(kitYear).map(c=>({d:c[1],t:c[0],k:c[2]})),...Y.moments(kitYear)].filter(x=>x.d.startsWith(pre)).sort((a,b)=>a.d<b.d?-1:1),s=m.session,t=TOPICS.find(t=>t.id===s[0]);
   return `<p class="big">${esc(m.focus)}</p>${m.news?`<div class="prev">${[['flyer','Flyer'],['posts','Social posts'],['sign','School sign']].map(([k,l])=>`<a href="#year-${m.id}-${k}"><span class="cv" data-cv="${k}"></span>${l}</a>`).join('')}</div><p class="acts">${btn('Download the whole kit','kzip','','dark')}<a class="button" href="#year-${m.id}-news">Write the newsletter</a></p>`:''}
   <div class="two"><section><h2>Use this month</h2><div class="line"><p><strong>Session: ${esc(t.name)}</strong><br>${s[2]} minutes for ${esc(AUDIENCES.find(a=>a.id===s[1]).name)}</p>${btn('Build it','ksession')}</div>
-  <div class="line"><p><strong>Message families</strong><br>${esc(window.PLAYBOOK_DATA.MSGS.find(x=>x.id===m.msg).t)}</p>${btn('Write it','tkmsg',`data-v="${m.msg}"`)}</div>${m.report?`<div class="line"><p><strong>Check the data</strong><br>${esc(m.report)}</p><a class="button" href="#tools-reports">Find it</a></div>`:''}</section>
+  <div class="line"><p><strong>Message families</strong><br>${esc(window.PLAYBOOK_DATA.MSGS.find(x=>x.id===m.msg).t)}</p>${btn('Write it','tkmsg',`data-v="${m.msg}"`)}</div><div class="line"><p><strong>Give families a handout</strong><br>One page for each grade level</p><a class="button" href="#tools-handouts">Choose one</a></div>${m.report?`<div class="line"><p><strong>Check the data</strong><br>${esc(m.report)}</p><a class="button" href="#tools-reports">Find it</a></div>`:''}</section>
   <section><h2>Dates</h2>${ds.length?`<ul class="cal">${ds.map(x=>`<li><strong>${day(x.d).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</strong><div><h3>${esc(x.t)}</h3>${x.txt?`<p>${esc(x.txt)}</p>`:''}${x.k?btn('Build it','plan',`data-t="${x.k}"`,'link'):''}</div></li>`).join('')}</ul>`:Y.has(kitYear)?'<p>No dates this month.</p>':`<p>The ${Y.label(kitYear)} dates have not been added yet. <a href="#year-dates">Add them</a></p>`}</section></div>`},
  news(){const prev=saved(m.id,kitYear-1),c=place().contacts||'';
   return `<p>Write the issue here. Communications designs and sends it.</p>${Object.keys(prev).length&&!Object.keys(saved(m.id)).length?`<p class="notice">You wrote this issue last year. ${btn('Start from last year’s version','klast')}</p>`:''}
@@ -360,8 +361,8 @@ function monthPage(){
   <fieldset><legend>Attendance data</legend>${inp('dlabel','What the numbers cover',v.dlabel)}<div class="three">${inp('d1','K–5 %',v.d1)}${inp('d2','6–8 %',v.d2)}${inp('d3','9–12 %',v.d3)}</div>${inp('dnote','What the numbers mean',v.dnote,2)}</fieldset>
   ${inp('nt','Need to know: heading',v.nt)}${inp('nb','Need to know',v.nb,6)}${inp('st','Strategy: heading',v.st)}${inp('sb','Strategy',v.sb,7)}${inp('know','Did you know?',v.know,3)}${inp('practice','Promising practice from a school',v.practice,4)}${inp('rt','Report',v.rt)}${inp('rb','What the report shows',v.rb,3)}${inp('links','Links, one per line: name | address',v.links,4)}${inp('contacts','Who to contact (kept for every issue)',c,4,'p')}</div>
   <div class="np"><div class="acts">${btn('Download for Communications','kword','','dark')}${btn('Build matching slides','kslides')}</div><div id="need"></div><div class="nl" id="nl"></div></div></div>`},
- flyer(){return `<div class="nw"><div class="nf">${inp('h','Headline in English',v.h)}${inp('hs','Headline in Spanish',v.hs)}${inp('b','Message in English',v.b,4)}${inp('bs','Message in Spanish',v.bs,4)}${inp('school','School name',place().school,0,'p')}${inp('phone','School phone',place().phone,0,'p')}<p class="small">Have a fluent reader check the Spanish before it goes home.</p></div><div class="np"><p class="acts">${btn('Download the flyer','kpic','data-w="flyer"','dark')}</p><span class="cv tall" data-cv="flyer"></span></div></div>`},
- posts(){return `<ol class="posts">${[0,1,2].map(i=>`<li><span class="cv" data-cv="posts" data-i="${i}"></span>${inp('p'+i,'Words on the picture',v['p'+i])}${inp('c'+i,'Caption',v['c'+i],5)}<p class="acts">${btn('Copy the caption','kcap',`data-i="${i}"`)}${btn('Download the picture','kpic',`data-w="posts" data-i="${i}"`)}</p></li>`).join('')}</ol>`},
+ flyer(){return `<div class="nw"><div class="nf">${picker('photo',v.photo)}${inp('h','Headline in English',v.h)}${inp('hs','Headline in Spanish',v.hs)}${inp('b','Message in English',v.b,4)}${inp('bs','Message in Spanish',v.bs,4)}${inp('school','School name',place().school,0,'p')}${inp('phone','School phone',place().phone,0,'p')}<p class="small">Have a fluent reader check the Spanish before it goes home.</p></div><div class="np"><p class="acts">${btn('Download the flyer','kpic','data-w="flyer"','dark')}</p><span class="cv tall" data-cv="flyer"></span></div></div>`},
+ posts(){return `<ol class="posts">${[0,1,2].map(i=>`<li><span class="cv" data-cv="posts" data-i="${i}"></span>${picker('f'+i,v['f'+i])}${inp('p'+i,'Words on the picture',v['p'+i])}${inp('c'+i,'Caption',v['c'+i],5)}<p class="acts">${btn('Copy the caption','kcap',`data-i="${i}"`)}${btn('Download the picture','kpic',`data-w="posts" data-i="${i}"`)}</p></li>`).join('')}</ol>`},
  sign(){return `<ol class="posts s2">${[0,1].map(i=>`<li><span class="cv" data-cv="sign" data-i="${i}"></span>${inp('s'+i,i?'Second message':'First message',v['s'+i])}<p class="acts">${btn('Download the picture','kpic',`data-w="sign" data-i="${i}"`)}</p></li>`).join('')}</ol><p class="small">Use the pictures on hallway screens. For an outdoor sign, type in the words.</p>`},
  words(){return `<div class="nf one">${inp('say','Morning announcement',v.say,4)}<p class="acts">${btn('Copy the announcement','kcopy','data-k="say"')}</p>${inp('letter','Letter to families from the principal',v.letter,14)}<p class="acts">${btn('Download the letter in Word','kletter','','dark')}${btn('Copy the letter','kcopy','data-k="letter"')}</p><p class="small">Ask for a district translation before you send the letter in other languages.</p></div>`},
  cert(){return `<p>Print these and write in the name by hand. They celebrate good and improved attendance, not perfect attendance.</p><ol class="posts s2">${[['good','Great attendance'],['improved','Most improved']].map(([k,l])=>`<li><span class="cv" data-cv="cert" data-i="${k}"></span><h3>${l}</h3><p class="acts">${btn('Download','kpic',`data-w="cert" data-i="${k}"`)}</p></li>`).join('')}</ol>`}};
@@ -421,6 +422,7 @@ async function kitClick(d,b){
  switch(d.a){
  case 'kyear':kitYear=+d.v;draw();break;
  case 'kzip':busy(b,kitZip);break;
+ case 'kphoto':{setKit(d.k,d.v);$$(`[data-a=kphoto][data-k=${d.k}]`).forEach(x=>x.hasAttribute('aria-pressed')&&x.setAttribute('aria-pressed',x.dataset.v===d.v));paintArt();break}
  case 'kword':busy(b,async()=>give(await newsDoc(),kitName('Attendance_Blueprint_Draft.docx')));break;
  case 'kletter':busy(b,async()=>give(await letterDoc(),kitName('Letter_to_Families.docx')));break;
  case 'kpic':busy(b,()=>kitPic(d.w,d.i));break;
@@ -437,6 +439,10 @@ async function kitClick(d,b){
  case 'daysreset':Y.reset(kitYear);draw();say('Your changes were removed.');break;
  }
 }
+
+/* a photo from the visitor's computer: used in the picture, never uploaded or stored */
+async function ownPhoto(input){const f=input.files[0],k=input.dataset.up;input.value='';if(!f)return;
+ try{const i=await createImageBitmap(f),s=Math.min(1,1700/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);KIT.mine.url=c.toDataURL('image/jpeg',.88);setKit(k,'own');draw();say('Your photo is in.')}catch{say('That file could not be opened. Try a JPG or PNG photo.')}}
 
 /* ---------- files ---------- */
 let dl=null;try{window.toolkitSaver?.then(x=>dl=x).catch(()=>{})}catch{}
@@ -556,7 +562,8 @@ document.addEventListener('click',e=>{
  }
 });
 document.addEventListener('change',e=>{const t=e.target;
- if(t.dataset.tkc){const l=toolState(toolAt)[t.dataset.tkc]||[];setTool(toolAt,t.dataset.tkc,t.checked?[...l,t.value]:l.filter(x=>x!==t.value));$('#tout').innerHTML=toolOut()}
+ if(t.dataset.up)ownPhoto(t);
+ else if(t.dataset.tkc){const l=toolState(toolAt)[t.dataset.tkc]||[];setTool(toolAt,t.dataset.tkc,t.checked?[...l,t.value]:l.filter(x=>x!==t.value));$('#tout').innerHTML=toolOut()}
  else if(t.dataset.tk&&(t.dataset.full!==undefined||t.type==='date')){setTool(toolAt,t.dataset.tk,t.value);if(t.dataset.tk==='need')setTool(toolAt,'support','0');drawTool()}
  else if(t.id==='reveal'){session().reveal=t.checked;save();say(t.checked?'Points will appear one click at a time.':'Each slide will show everything at once.')}
  else if(t.id==='a-sec'){addSec=t.value;adder();$('#a-sec').focus()}

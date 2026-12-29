@@ -133,7 +133,11 @@ const templates={id:'templates',name:'Start from a Word template',sub:'Agendas, 
  out:s=>`<details><summary>See what is in it</summary><div class="peek">${esc(templates.doc(s).body.replace(/_{6,}/g,'______')).replace(/^## (.*)$/gm,'<strong>$1</strong>').replace(/\n/g,'<br>')}</div></details>`,
  doc:s=>({title:(KINDS.find(k=>k[0]===s.kind)||KINDS[0])[1]+': '+s.topic,body:resourceBody({type:s.kind,topic:s.topic,audience:s.taud,duration:60}),refs:[...new Set(topicData[s.topic]?.refs||[])].slice(0,8)})};
 
-const LIST=[messages,intervention,review,interview,coaching,talk,reports,calendar,templates];
-const find=w=>LIST.filter(t=>{const x=(t.name+' '+t.sub+' '+({messages:P.MSGS.map(m=>m.t).join(' '),intervention:Object.keys(P.HOW).join(' '),templates:KINDS.map(k=>k[1]).join(' '),calendar:thisYear().map(m=>m.t).join(' ')}[t.id]||'')).toLowerCase();return w.every(q=>x.includes(q))||(t===reports&&reportRows({rq:w.join(' ')}).length>0)});
+/* ---------- family handouts: print-ready, from Attendance Works with the GRPS logo ---------- */
+const HAND=[['GRPS_Getting_Ready_for_School','Getting ready for school','Before the first day of preschool or kindergarten'],['GRPS_Preschool_and_Kindergarten_Families','Preschool and kindergarten','Build the habit of good attendance'],['GRPS_Elementary_Families','Elementary','Build the habit of good attendance'],['GRPS_Middle_and_High_School_Families','Middle and high school','Pay attention to attendance']];
+const handouts={id:'handouts',name:'Print a family handout',sub:'One page for each grade level',init:{},noDoc:true,form:()=>'',
+ out:()=>`<p>Use these at conferences, open houses and family meetings, or send them home.</p><ul class="hand">${HAND.map(([f,t,w])=>`<li><a href="assets/handouts/${f}.pdf" target="_blank" rel="noopener"><img src="assets/handouts/${f}.jpg" alt="" width="765" height="990" loading="lazy">${esc(t)}</a><p>${esc(w)}</p><a class="button" href="assets/handouts/${f}.pdf" download aria-label="Download: ${esc(t)}">Download</a></li>`).join('')}</ul><p class="small">From Attendance Works, with the GRPS logo. In English.</p>`};
+const LIST=[messages,handouts,intervention,review,interview,coaching,talk,reports,calendar,templates];
+const find=w=>LIST.filter(t=>{const x=(t.name+' '+t.sub+' '+({handouts:HAND.map(h=>h[1]+' '+h[2]).join(' ')+' flyer pdf parents',messages:P.MSGS.map(m=>m.t).join(' '),intervention:Object.keys(P.HOW).join(' '),templates:KINDS.map(k=>k[1]).join(' '),calendar:thisYear().map(m=>m.t).join(' ')}[t.id]||'')).toLowerCase();return w.every(q=>x.includes(q))||(t===reports&&reportRows({rq:w.join(' ')}).length>0)});
 window.TOOLS={find,LIST,byId:Object.fromEntries(LIST.map(t=>[t.id,t])),csv,ics,schoolDay,topics:Object.keys(topicData)};
 })();
